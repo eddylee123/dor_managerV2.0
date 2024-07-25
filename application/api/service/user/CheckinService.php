@@ -492,7 +492,7 @@ class CheckinService extends BaseService
         }
         //宿舍上个结算日
         $electric = $param['ELECTRIC'] ?? 0;
-        $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);var_dump($eleRange);
+        $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);
         $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
         if (empty($feeArr)) {
             app_exception('电费数据异常');

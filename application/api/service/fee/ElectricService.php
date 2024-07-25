@@ -162,7 +162,6 @@ class ElectricService extends BaseService
                                 $rangeDay = get_day(date('Y-m-01'), $endTimeStr);
                                 $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
                             }
-//                            var_dump($it['PERSON_ID'],$subsidyDay,$it['subsidy']);
                         }
                     }
 
@@ -208,7 +207,6 @@ class ElectricService extends BaseService
                             $personEle = bcmul($it3['day'],$roomEleDay,2);
                             //个人补贴后电费
                             $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
-                            var_dump($personEleRel);exit();
                             if ($personEleRel <= 0) continue;
 
                             //实际费用
