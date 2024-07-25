@@ -1,0 +1,853 @@
+<?php
+
+
+namespace app\api\controller;
+
+
+use app\api\library\OrderMq;
+use app\api\model\config\Config;
+use app\api\model\place\Place;
+use app\api\model\place\PlaceProp;
+use app\api\model\place\PlaceRelation;
+use app\api\model\record\CheckinRecord;
+use app\api\model\record\Visitor;
+use app\api\service\app_order\OrderService;
+use app\api\service\fee\ElectricService;
+use app\api\service\server\MqService;
+use app\api\service\user\CheckinService;
+use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use think\Db;
+use think\Exception;
+use think\Request;
+
+class Server
+{
+    protected $placeModel;
+    protected $placePropModel;
+    protected $placeRelModel;
+    protected $configModel;
+    protected $checkinModel;
+    protected $visitorModel;
+
+    public function __construct()
+    {
+        $this->placeModel = new Place();
+        $this->placePropModel = new PlaceProp();
+        $this->placeRelModel = new PlaceRelation();
+        $this->configModel = new Config();
+        $this->checkinModel = new CheckinRecord();
+        $this->visitorModel = new Visitor();
+    }
+
+    public function test()
+    {
+        (new OrderMq())->consumer();
+    }
+
+    /**
+     * 初始化新增房间床位
+     * DateTime: 2024-04-28 13:32
+     */
+    public function initEmp()
+    {
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V1\初始化需求数据-20240409(2).xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet(3);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+
+            Db::startTrans();
+            try {
+                if (empty($roomId)) {
+                    //房间
+                    $roomData = [
+                        'NO' => "$house-$room",
+                        'NAME' => "$house-$room",
+                        'SEQ' => (int)$currentRow,
+                        'ORG_ID' => '06',
+                        'TYPE' => 'ROOM',
+                        'LINK_TYPE' => $roomT[$roomType] ?? '13',
+                        'HOUSE_TYPE' => $house,
+                        'STATUS' => 'EMPTY',
+                        'CREATE_TIME' => $time
+                    ];
+                    $roomId = $this->placeModel->insertGetId($roomData);
+                    if (!$roomId) {
+                        throw new Exception();
+                    }
+                    $propData = [
+                        'SHOW_NAME' => 'ROOM_INFO',
+                        'FIELD_NAME' => "$house-$room",
+                        'FIELD_VALUE' => json_encode(['KEYS_NUM'=>(int)$key]),
+                    ];
+                    $keyId = $this->placePropModel->insert($propData);
+                    if (!$keyId) {
+                        throw new Exception();
+                    }
+                }
+                if (!empty($bed)) {
+                    //床位
+                    $bedData = [
+                        'NO' => "$house-$room-$bed",
+                        'NAME' => '床位'.$bed,
+                        'SEQ' => (int)$bed,
+                        'ORG_ID' => '06',
+                        'TYPE' => 'BED',
+                        'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
+                        'HOUSE_TYPE' => $house,
+                        'STATUS' => !empty($emp) ? 'USED' : 'UNUSED',
+                        'CREATE_TIME' => $time
+                    ];
+                    $bedId = $this->placeModel->insertGetId($bedData);
+                    if (!$bedId) {
+                        throw new Exception();
+                    }
+                    //关联
+                    $relData = [
+                        'A_ID' => $roomId,
+                        'B_ID' => $bedId,
+                        'RELATION_TYPE' => 'ROOM_BED',
+                        'CREATE_TIME' => $time
+                    ];
+                    $relId = $this->placeRelModel->insert($relData);
+                    if (!$relId) {
+                        throw new Exception();
+                    }
+                    //入住
+                    if (!empty($emp) && !empty($checkinTime)) {
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $emp,
+                            'PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => 0,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'CREATE_TIME' => $time
+                        ];
+                        $checkin = $this->checkinModel->insert($checkinData);
+                        if (!$checkin) {
+                            throw new Exception();
+                        }
+                    }
+                }
+
+                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'success';
+    }
+
+    /**
+     * 初始化临时人员
+     * DateTime: 2024-04-28 13:32
+     */
+    public function initTemp()
+    {
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V1\初始化需求数据-20240409(2).xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet(4);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $source = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $username = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            $idCard = trim($currentSheet->getCellByColumnAndRow(12, $currentRow)->getValue());
+            $sex = trim($currentSheet->getCellByColumnAndRow(13, $currentRow)->getValue());
+            $tel = trim($currentSheet->getCellByColumnAndRow(14, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+
+            Db::startTrans();
+            try {
+                if (empty($roomId)) {
+                    //房间
+                    $roomData = [
+                        'NO' => "$house-$room",
+                        'NAME' => "$house-$room",
+                        'SEQ' => (int)$currentRow,
+                        'ORG_ID' => '06',
+                        'TYPE' => 'ROOM',
+                        'LINK_TYPE' => $roomT[$roomType] ?? '13',
+                        'HOUSE_TYPE' => $house,
+                        'STATUS' => 'EMPTY',
+                        'CREATE_TIME' => $time
+                    ];
+                    $roomId = $this->placeModel->insertGetId($roomData);
+                    if (!$roomId) {
+                        throw new Exception();
+                    }
+                    $propData = [
+                        'SHOW_NAME' => 'ROOM_INFO',
+                        'FIELD_NAME' => "$house-$room",
+                        'FIELD_VALUE' => json_encode(['KEYS_NUM'=>(int)$key]),
+                    ];
+                    $keyId = $this->placePropModel->insert($propData);
+                    if (!$keyId) {
+                        throw new Exception();
+                    }
+                }
+                if (!empty($bed)) {
+                    //床位
+                    $roomIs = $this->placeModel->where('NO',"$house-$room-$bed")->find();
+                    if (empty($roomIs)) {
+                        $bedData = [
+                            'NO' => "$house-$room-$bed",
+                            'NAME' => '床位'.$bed,
+                            'SEQ' => (int)$bed,
+                            'ORG_ID' => '06',
+                            'TYPE' => 'BED',
+                            'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
+                            'HOUSE_TYPE' => $house,
+                            'STATUS' => !empty($emp) ? 'USED' : 'UNUSED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $bedId = $this->placeModel->insertGetId($bedData);
+                        if (!$bedId) {
+                            throw new Exception();
+                        }
+                        //关联
+                        $relData = [
+                            'A_ID' => $roomId,
+                            'B_ID' => $bedId,
+                            'RELATION_TYPE' => 'ROOM_BED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $relId = $this->placeRelModel->insert($relData);
+                        if (!$relId) {
+                            throw new Exception();
+                        }
+                    } else {
+                        $bedId = $roomIs->save(['STATUS'=>'USED']);
+                        if ($bedId === false) {
+                            throw new Exception();
+                        }
+                    }
+
+                    //入住
+                    if (!empty($idCard) && !empty($checkinTime)) {
+                        //写入访客信息
+                        $visitData = [
+                            'USERNAME' => $username,
+                            'ID_CARD' => $idCard,
+                            'TEL' => $tel,
+                            'SEX' => $sex,
+                            'SOURCE' => $source,
+                            'CREATE_TIME' => date('Y-m-d H:i:s'),
+                        ];
+                        //是否存在旧记录
+                        $visitInfo = $this->visitorModel
+                            ->where('ID_CARD', $idCard)
+                            ->find();
+                        if (!empty($visitInfo)) {
+                            $rs1 = $this->visitorModel
+                                ->where('ID_CARD', $idCard)
+                                ->update($visitData);
+                            if (!$rs1) {
+                                throw new Exception('访客信息操作失败');
+                            }
+                            $visitId = $visitInfo['ID'];
+                        } else {
+                            $visitId = $this->visitorModel->insertGetId($visitData);
+                        }
+
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $visitId,
+                            'PERSON_TYPE' => 'TEMP_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => 0,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'CREATE_TIME' => $time
+                        ];
+                        $checkin = $this->checkinModel->insert($checkinData);
+                        if (!$checkin) {
+                            throw new Exception();
+                        }
+                    }
+                }
+
+                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'success';
+    }
+
+    /**
+     * 房间状态更新
+     * DateTime: 2024-04-28 13:32
+     */
+    public function initRoom()
+    {
+        Db::startTrans();
+        try {
+            $bedList = $this->placeModel
+                ->alias('a')
+                ->join('dor_place_relation b', "a.ID=b.B_ID")
+                ->where('a.TYPE', 'BED')
+//                ->where('b.A_ID', 417)
+                ->field('b.A_ID,a.ID BED_ID,a.NO,a.STATUS')
+                ->select();
+            $bedList = collection($bedList)->toArray();
+            $bedArr = $bedCnt = $bedInfo = [];
+            foreach ($bedList as $val) {
+                $bedArr[$val['A_ID']][] = $val;
+            }
+
+            foreach ($bedArr as $roomId => $v) {
+                $used = array_filter($v, function ($item) {
+                    return $item['STATUS'] == 'USED';
+                });
+
+                $bedCnt = [
+                    'ALL' => count($v),
+                    'NUM' => count($used),
+                ];
+                $subNull = count($v) - count($used);
+                if ($subNull != count($v)) {
+                    $status = $subNull == 0 ? 'FULL' : 'VACANT';
+                    $rs = $this->placeModel->where('ID', $roomId)->update(['STATUS' => $status]);
+                    if ($rs === false) {
+                        throw new Exception();
+                    }
+                }
+            }
+            Db::commit();
+        } catch (Exception $e) {
+            echo $e->getMessage().PHP_EOL;
+            Db::rollback();
+        }
+        echo 'success';
+    }
+
+    /**
+     * 更新临时人员
+     * DateTime: 2024-04-28 13:32
+     */
+    public function upTemp()
+    {
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V2\初始化需求数据-20240423.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet(4);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $source = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $username = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            $idCard = trim($currentSheet->getCellByColumnAndRow(12, $currentRow)->getValue());
+            $sex = trim($currentSheet->getCellByColumnAndRow(13, $currentRow)->getValue());
+            $tel = trim($currentSheet->getCellByColumnAndRow(14, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+
+            Db::startTrans();
+            try {
+                if (empty($roomId)) {
+                    //房间
+                    $roomData = [
+                        'NO' => "$house-$room",
+                        'NAME' => "$house-$room",
+                        'SEQ' => (int)$currentRow,
+                        'ORG_ID' => '06',
+                        'TYPE' => 'ROOM',
+                        'LINK_TYPE' => $roomT[$roomType] ?? '13',
+                        'HOUSE_TYPE' => $house,
+                        'STATUS' => 'EMPTY',
+                        'CREATE_TIME' => $time
+                    ];
+                    $roomId = $this->placeModel->insertGetId($roomData);
+                    if (!$roomId) {
+                        throw new Exception();
+                    }
+                    $propData = [
+                        'SHOW_NAME' => 'ROOM_INFO',
+                        'FIELD_NAME' => "$house-$room",
+                        'FIELD_VALUE' => json_encode(['KEYS_NUM'=>(int)$key]),
+                    ];
+                    $keyId = $this->placePropModel->insert($propData);
+                    if (!$keyId) {
+                        throw new Exception();
+                    }
+                }
+                if (!empty($bed)) {
+                    //床位
+                    $bedIs = $this->placeModel->where('NO',"$house-$room-$bed")->find();
+                    if (empty($bedIs)) {
+                        $bedData = [
+                            'NO' => "$house-$room-$bed",
+                            'NAME' => '床位'.$bed,
+                            'SEQ' => (int)$bed,
+                            'ORG_ID' => '06',
+                            'TYPE' => 'BED',
+                            'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
+                            'HOUSE_TYPE' => $house,
+                            'STATUS' => !empty($emp) ? 'USED' : 'UNUSED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $bedId = $this->placeModel->insertGetId($bedData);
+                        if (!$bedId) {
+                            throw new Exception();
+                        }
+                        //关联
+                        $relData = [
+                            'A_ID' => $roomId,
+                            'B_ID' => $bedId,
+                            'RELATION_TYPE' => 'ROOM_BED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $relId = $this->placeRelModel->insert($relData);
+                        if (!$relId) {
+                            throw new Exception();
+                        }
+                    } else {
+                        $bedId = $bedIs->save(['STATUS'=>'USED']);
+                        if ($bedId === false) {
+                            throw new Exception();
+                        }
+                    }
+
+                    //入住
+                    if (!empty($idCard) && !empty($checkinTime)) {
+                        //写入访客信息
+                        $visitData = [
+                            'USERNAME' => $username,
+                            'ID_CARD' => $idCard,
+                            'TEL' => $tel,
+                            'SEX' => $sex,
+                            'SOURCE' => $source,
+                            'CREATE_TIME' => date('Y-m-d H:i:s'),
+                        ];
+                        //是否存在旧记录
+                        $visitInfo = $this->visitorModel
+                            ->where('ID_CARD', $idCard)
+                            ->find();
+                        if (!empty($visitInfo)) {
+                            $rs1 = $this->visitorModel
+                                ->where('ID_CARD', $idCard)
+                                ->update($visitData);
+                            if (!$rs1) {
+                                throw new Exception('访客信息操作失败');
+                            }
+                            $visitId = $visitInfo['ID'];
+                        } else {
+                            $visitId = $this->visitorModel->insertGetId($visitData);
+                        }
+
+                        //查询入住记录
+                        $checkIs = $this->checkinModel
+                            ->where('PERSON_ID', $visitId)
+                            ->where('PERSON_TYPE','TEMP_PERSON')
+                            ->value('ID');
+                        if (empty($checkIs)) {
+                            //没有记录
+                            $checkinData = [
+                                'ROOM_ID' => $roomId,
+                                'BED_ID' => $bedId,
+                                'PERSON_ID' => $visitId,
+                                'PERSON_TYPE' => 'TEMP_PERSON',
+                                'CHECKIN_DATE' => format_time($checkinTime),
+                                'ASSIGN_KEYS' => 0,
+                                'RETURN_KEYS' => 0,
+                                'STATE' => 'CHECKIN',
+                                'ORG_ID' => '06',
+                                'CREATE_TIME' => $time
+                            ];
+                            $checkin = $this->checkinModel->insert($checkinData);
+                            if (!$checkin) {
+                                throw new Exception();
+                            }
+//                        } else {
+//                            if ($checkIs['BED_ID'] != $bedId) {
+//                                //有记录房间不同
+//                            }
+                        }
+
+                    }
+                }
+
+                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'success';
+    }
+
+    /**
+     * 跟新员工入住
+     * DateTime: 2024-04-28 13:33
+     */
+    public function upEmp()
+    {
+        $index = Request::instance()->param('index', 0);
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V2\初始化需求数据-20240423.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId)) {
+                continue;
+            }
+            Db::startTrans();
+            try {
+                //入住
+                if (!empty($emp) && !empty($checkinTime)) {
+                    $checkIs = $this->checkinModel
+                        ->where(['PERSON_ID' => $emp])
+                        ->where(['PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON'])
+                        ->value('ID');
+                    if (empty($checkIs)) {
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $emp,
+                            'PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => 0,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'CREATE_TIME' => $time
+                        ];
+                        $checkin = $this->checkinModel->insert($checkinData);
+                        if (!$checkin) {
+                            throw new Exception();
+                        }
+                    }
+                }
+
+                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'success';
+    }
+
+    public function upEmpNew()
+    {
+        $index = Request::instance()->param('index', 0);
+
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\初始化数据新0724.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
+            $room = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $personType = 'BASE_PERSON';
+            !empty($houseC) && $house = substr($houseC, 0, 1);
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId)) {
+                continue;
+            }
+            Db::startTrans();
+            try {
+                //房间入住信息
+                $record = $this->checkinModel
+                    ->where('ROOM_ID',$roomId)
+                    ->where('BED_ID',$bedId)
+                    ->where('STATE','CHECKIN')
+                    ->where('ORG_ID','06')
+                    ->value('PERSON_ID');
+                if (!empty($record) && $record != $emp) {
+                    //房间入住信息有变动
+                    $record = $this->checkinModel
+                        ->where('ROOM_ID',$roomId)
+                        ->where('BED_ID',$bedId)
+                        ->where('STATE','CHECKIN')
+                        ->where('ORG_ID','06')
+                        ->update(['STATE'=>'CHECKOUT','UPDATE_TIME'=>$time]);
+                }
+                //入住
+                if (!empty($emp) && !empty($checkinTime)) {
+                    $checkIs = $this->checkinModel
+                        ->where(['PERSON_ID' => $emp])
+                        ->order('ID','desc')
+                        ->value('ID');
+                    if (empty($checkIs)) {
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $emp,
+                            'PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => 0,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'CREATE_TIME' => $time
+                        ];
+                        $checkin = $this->checkinModel->insert($checkinData);
+                        if (!$checkin) {
+                            throw new Exception();
+                        }
+                    }
+                }
+                //更新床位状态
+                $this->placeModel
+                    ->where('BED_ID',$bedId)
+                    ->update(['STATUS'=>!empty($emp) ? 'USED' : 'UNUSED']);
+
+                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'success';
+    }
+
+    /**
+     * 更新床位属性
+     * DateTime: 2024-04-28 13:33
+     */
+    public function upBed()
+    {
+        $index = Request::instance()->param('index', 0);
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V2\初始化需求数据-20240423.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO', "$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO', "$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId)) {
+                continue;
+            }
+
+            $rs = $this->placeModel->where('ID',$bedId)->update([
+                'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
+            ]);
+
+        }
+        echo 'success';
+    }
+
+    public function upLinkType()
+    {
+        $index = Request::instance()->param('index', 1);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\房间属性\行管房间属性.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $room = $house = '';
+        for ($currentRow = 1; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $type = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+
+            //A、B
+//            !empty($houseC) && $house = substr($houseC, 0, 1);
+//            !empty($roomC) && $room = substr($roomC, 1);
+            //C
+            !empty($roomC) && $room = $roomC;
+
+            $key = "C-$room";
+            $placeId = $this->placeModel->where('NO', $key)->where('LINK_TYPE',3)->value('ID');
+            if (empty($placeId)) {
+                continue;
+            }
+            if ($type == '主管级（含）以上') {
+                $rs = $this->placeModel->where('ID', $placeId)->fetchSql(true)->update(['LINK_TYPE'=>15]);
+                echo $rs.';'.PHP_EOL;
+            }
+        }
+//        echo 'success';
+        exit();
+    }
+
+    public function upElePre()
+    {
+        $index = Request::instance()->param('index', 0);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\初始化电费.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $eleService = new ElectricService();
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
+            $number = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+
+            if (empty($number)) continue;
+
+            if (strlen($roomC) == 4) {
+                $attr = substr($roomC, 0 ,1);
+                $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+                $house = $arr[$attr] ?? 'C';
+                $room = substr($roomC, 1);
+            } else {
+                $house = 'C';
+                $room = $roomC;
+            }
+
+            $roomInfo = $this->placeModel
+                ->where('NO', "$house-$room")
+                ->find();
+            if (empty($roomInfo)) {
+                continue;
+            }
+
+            $eleService->eleHandle($roomInfo->toArray(), $number);
+//            echo 1;exit;
+        }
+        echo 'success';
+    }
+
+}

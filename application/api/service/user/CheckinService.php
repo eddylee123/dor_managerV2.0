@@ -1,0 +1,837 @@
+<?php
+
+
+namespace app\api\service\user;
+
+
+use app\api\model\config\Config;
+use app\api\model\config\SubsidyConfig;
+use app\api\model\fee\Action;
+use app\api\model\place\Place;
+use app\api\model\place\PlaceProp;
+use app\api\model\record\CheckinRecord;
+use app\api\model\record\Visitor;
+use app\api\service\api\CommonService;
+use app\api\service\BaseService;
+use app\api\service\fee\ElectricService;
+use app\cache\BaseCache;
+use fast\Arr;
+use think\Db;
+use think\Exception;
+
+class CheckinService extends BaseService
+{
+    protected $redis;
+    protected $checkinModel;
+    protected $placeModel;
+    protected $configModel;
+    protected $placePropModel;
+    protected $visitorModel;
+    protected $actionModel;
+
+    public function __construct()
+    {
+
+        $this->redis = alone_redis();
+        $this->redis->select(1);
+
+        $this->checkinModel = new CheckinRecord();
+        $this->placeModel = new Place();
+        $this->configModel = new Config();
+        $this->placePropModel = new PlaceProp();
+        $this->visitorModel = new Visitor();
+        $this->actionModel = new Action();
+
+    }
+
+    public function totalCheck(string $orgId)
+    {
+        $start = date('Y-m-d');
+        $end = date('Y-m-d 23:59:59');
+
+        $data = [];
+        $data['CHECKOUT'] = $this->checkinModel
+            ->alias('cr')
+            ->join('dor_place p', 'p.ID=cr.BED_ID')
+            ->where('cr.ORG_ID', $orgId)
+            ->whereBetween('cr.CHECKOUT_DATE', [$start, $end])
+            ->count();
+
+        $data['WAIT_CHECKOUT'] = $this->checkinModel
+            ->alias('cr')
+            ->join('dor_place p', 'p.ID=cr.BED_ID')
+            ->where('cr.ORG_ID', $orgId)
+            ->where('cr.STATE', 'WAIT_CHECKOUT')
+            ->count();
+
+        $data['CHECKIN'] = $this->checkinModel
+            ->alias('cr')
+            ->join('dor_place p', 'p.ID=cr.BED_ID')
+            ->where('cr.ORG_ID', $orgId)
+            ->whereBetween('cr.CHECKIN_DATE', [$start, $end])
+            ->count();
+
+        $data['ROOM_NUM'] = $this->placeModel
+             ->where('ORG_ID', $orgId)
+             ->where('TYPE','ROOM')
+             ->whereIn('LINK_TYPE','4')
+             ->whereIn('STATUS', ['EMPTY','VACANT'])
+             ->count();
+
+        //已住未住床位
+        $sql = "SELECT 
+            SUM(CASE WHEN BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 入住人数,
+            SUM(CASE WHEN BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 剩余床位
+            FROM (
+            SELECT a.*,b.* FROM (
+            SELECT p.ID,p.NO
+            FROM dor_place p
+            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
+            WHERE pp.FIELD_VALUE IS NOT NULL
+            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a 
+            LEFT JOIN (
+            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr 
+            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID 
+            WHERE pr.A_ID IS NOT NULL
+            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}') b ON a.ID = b.A_ID 
+            WHERE b.A_ID IS NOT NULL) c ";
+
+        $list = Db::query($sql);
+        $info = reset($list);
+        $data['BED_NUM'] = $info['剩余床位'];
+        $data['CHECKING'] = $info['入住人数'];
+
+        return $data;
+    }
+
+    public function lists(string $orgId, array $param)
+    {
+        $object = $this->checkinModel;
+
+        if (!empty($orgId)) {
+            $object->where("ORG_ID", $orgId);
+        }
+        if (!empty($param['STATE'])) {
+            $object->where("STATE", $param['STATE']);
+        }
+        if (!empty($param['CHECKIN_START'])) {
+            $object->where("CHECKIN_DATE", '>=', $param['CHECKIN_START']);
+        }
+        if (!empty($param['CHECKIN_END'])) {
+            $object->where("CHECKIN_DATE", '<=', $param['CHECKIN_END']);
+        }
+        if (!empty($param['CHECKOUT_START'])) {
+            $object->where("CHECKOUT_DATE", '>=', $param['CHECKOUT_START']);
+        }
+        if (!empty($param['CHECKOUT_END'])) {
+            $object->where("CHECKOUT_DATE", '<=', $param['CHECKOUT_END']);
+        }
+        if (!empty($param['PERSON_ID'])) {
+            $object->where("PERSON_ID", 'like', '%'.$param['PERSON_ID'].'%');
+        }
+        if (!empty($param['IDCARD'])) {
+            $visitIds =  $this->visitorModel
+                ->where('ID_CARD', 'like', '%'.$param['IDCARD'].'%')
+                ->column('ID');
+            $object->whereIn("PERSON_ID", array_values($visitIds));
+        }
+        if (!empty($param['ROOM_NAME'])) {
+            $roomIds = $this->placeModel
+                ->where('TYPE', 'ROOM')
+                ->where('NAME', 'like', '%'.$param['ROOM_NAME'].'%')
+                ->column('ID');
+            $object->whereIn("ROOM_ID", array_values($roomIds));
+        }
+
+        $list = $object
+            ->order('CREATE_TIME', 'desc')
+            ->paginate(['list_rows' => $param['page_size'], 'page' => $param['page']])
+            ->toArray();
+        $roomType = $this->configModel->getConf($orgId, "ROOM_TYPE");
+        $roomIds = array_column($list['data'], 'ROOM_ID');
+        $roomList = $this->placeModel
+            ->alias('p')
+            ->join('dor_place_prop pp', 'pp.FIELD_NAME=p.NO', 'left')
+            ->whereIn('p.ID', $roomIds)
+            ->column('p.ID,p.NAME,p.LINK_TYPE,pp.FIELD_VALUE', 'p.ID');
+
+        //房间当前使用钥匙数
+//        $keyList = $this->checkinModel
+//            ->whereIn('ROOM_ID', $roomIds)
+//            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+//            ->group('ROOM_ID')
+//            ->column('sum(ASSIGN_KEYS) SUM_KEYS', 'ROOM_ID');
+
+        foreach ($list['data'] as &$v) {
+            if (is_numeric($v['PERSON_ID'])) {
+                $emp = $this->visitorModel
+                    ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
+                    ->where('ID', $v['PERSON_ID'])
+                    ->find();
+                $v['PERSON_ID'] = '';
+            } else {
+                $emp = $this->getEmpCache($v['PERSON_ID']);
+            }
+
+            $v['NAME'] = $emp['name'] ?? '';
+            $v['TEL'] = $emp['contactPhone'] ?? '';
+            $v['IDCARD'] = $emp['idCard'] ?? '';
+            $v['DEPT_NAME'] = $emp['deptName'] ?? '';
+
+            $roomInfo = $roomList[$v['ROOM_ID']] ?? [];
+            $v['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
+
+            $v['ROOM_TYPE'] = '';
+            if (isset($roomInfo['LINK_TYPE'])) {
+                $v['ROOM_TYPE'] = $roomType[$roomInfo['LINK_TYPE']] ?? '';
+            }
+
+//            $v['ROOM_PROP'] = !empty($roomInfo['FIELD_VALUE']) ? json_decode($roomInfo['FIELD_VALUE'], true) : [];
+//            $v['UNUSED_KEYS'] = 0;
+
+//            if (!empty($v['ROOM_PROP']['KEYS_NUM'])) {
+//                $usedKey = $keyList[$v['ROOM_ID']] ?? 0;
+//                $v['UNUSED_KEYS'] = $v['ROOM_PROP']['KEYS_NUM'] - $usedKey;
+//            }
+        }
+
+        return $list;
+    }
+
+    public function info(string $orgId, int $checkId)
+    {
+        $info = $this->checkinModel
+            ->field('CREATE_TIME,UPDATE_TIME,CREATE_USER,UPDATE_USER', true)
+            ->find($checkId);
+        if (empty($info)) {
+            return [];
+        }
+
+        $roomType = $this->configModel->getConf($orgId, "ROOM_TYPE");
+        $roomInfo = $this->placeModel
+            ->alias('p')
+            ->where('p.ID', $info['ROOM_ID'])
+            ->value('p.ID,p.NAME,p.LINK_TYPE');
+
+        $info['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
+        $info['ROOM_TYPE'] = $roomType[$roomInfo['LINK_TYPE']] ?? '';
+        $info['VISITOR'] = '';
+        if ($info['PERSON_TYPE'] == 'TEMP_PERSON') {
+            $info['VISITOR'] = $this->visitorModel
+                ->where('ID', $info['PERSON_ID'])
+                ->find();
+        }
+        $info['PERSON_ID'] = '';
+
+        return $info;
+    }
+
+    public function roomCheckin(int $roomId)
+    {
+        $bed = $this->placeModel
+            ->field('a.ID,NO,NAME,SEQ,ORG_ID,LINK_TYPE,HOUSE_TYPE,STATUS')
+            ->alias('a')
+            ->join('dor_place_relation b', "a.ID=b.B_ID")
+            ->where('a.TYPE', 'BED')
+            ->where('b.A_ID', $roomId)
+            ->where('a.LINK_TYPE', '<>','MISC')
+            ->select();
+        $bed = collection($bed)->toArray();
+
+        $bedIds = array_column($bed, 'ID');
+        $checkin = $this->checkinModel
+            ->whereIn('BED_ID', $bedIds)
+            ->where('STATE', '<>', 'CHECKOUT')
+            ->column('ID CHECKIN_ID,BED_ID,PERSON_ID,PERSON_TYPE,CHECKIN_DATE,ASSIGN_KEYS,STATE,REMARK', 'BED_ID');
+
+        $data = [];
+        foreach ($bed as $v) {
+            $check = $checkin[$v['ID']] ?? null;
+            if ($check) {
+                if (is_numeric($check['PERSON_ID'])) {
+                    $emp = $this->visitorModel
+                        ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
+                        ->where('ID', $check['PERSON_ID'])
+                        ->find();
+                    $v['PERSON_ID'] = '';
+                } else {
+                    $emp = $this->getEmpCache($check['PERSON_ID']);
+                }
+
+                $check['NAME'] = $emp['name'] ?? '';
+                $check['TEL'] = $emp['contactPhone'] ?? '';
+                $check['IDCARD'] = $emp['idCard'] ?? '';
+                $v['DEPT_NAME'] = $emp['deptName'] ?? '';
+            } else {
+                $check = [
+                    'CHECKIN_ID' => '',
+                    'BED_ID' => '',
+                    'PERSON_ID' => '',
+                    'CHECKIN_DATE' => '',
+                    'ASSIGN_KEYS' => '',
+                    'STATE' => '',
+                    'REMARK' => '',
+                    'NAME' => '',
+                    'TEL' => '',
+                    'IDCARD' => '',
+                ];
+            }
+            $data[] = array_merge($v, $check);
+
+        }
+
+        return $data;
+    }
+
+    public function addCheckin(array $param)
+    {
+        $room = $this->placeModel->find($param['ROOM_ID']);
+        if (!$room) {
+            app_exception('房间信息不存在');
+        }
+        if (!in_array($room['STATUS'], ['EMPTY','VACANT'])) {
+            app_exception('房间状态异常，不可入住');
+        }
+
+        $bed = $this->placeModel->find($param['BED_ID']);
+        if (!$bed) {
+            app_exception('床位信息不存在');
+        }
+        if ($bed['STATUS'] != 'UNUSED') {
+            app_exception('床位状态不可用');
+        }
+
+        //房间钥匙总数
+        $allKey = $this->checkinModel
+            ->where('ROOM_ID', $param['ROOM_ID'])
+            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+            ->column('ASSIGN_KEYS');
+        $prop = $this->placePropModel->getConf($room['NO']);
+        if (!empty($prop['KEYS_NUM'])) {
+            $allNum = array_sum(array_values($allKey));
+            if ($prop['KEYS_NUM'] < ($allNum + $param['ASSIGN_KEYS'])) {
+                app_exception('超出最大钥匙数量');
+            }
+        }
+
+        Db::startTrans();
+        try {
+            if ($param['PERSON_TYPE'] == 'TEMP_PERSON') {
+                //是否入住
+                $exist = $this->checkinModel
+                    ->alias('c')
+                    ->join('dor_visitor v', 'v.ID=c.PERSON_ID')
+                    ->where('v.ID_CARD', $param['ID_CARD'])
+                    ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
+                    ->value('c.ID');
+                if ($exist) {
+                    app_exception('员工已登记入住，请勿重复操作');
+                }
+                //写入访客信息
+                $visitData = [
+                    'USERNAME' => $param['USERNAME'],
+                    'ID_CARD' => $param['ID_CARD'],
+                    'TEL' => $param['TEL'],
+                    'SEX' => $param['SEX'],
+                    'ADDRESS' => $param['ADDRESS'],
+                    'SOURCE' => $param['SOURCE'],
+                    'CREATE_TIME' => date('Y-m-d H:i:s'),
+                ];
+                //是否存在旧记录
+                $visitInfo = $this->visitorModel
+                    ->where('ID_CARD', $param['ID_CARD'])
+                    ->find();
+                if (!empty($visitInfo)) {
+                    $rs1 = $visitInfo->save($visitData);
+                    if (!$rs1) {
+                        throw new Exception('访客信息操作失败');
+                    }
+                    $visitId = $visitInfo['ID'];
+                } else {
+                    $visitId = $this->visitorModel->insertGetId($visitData);
+                }
+
+                //关联ID
+                $param['PERSON_ID'] = $visitId;
+            } else {
+                //是否入住
+                $exist = $this->checkinModel
+                    ->where('PERSON_ID', $param['PERSON_ID'])
+                    ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
+                    ->value('ID');
+                if ($exist) {
+                    app_exception('员工已登记入住，请勿重复操作');
+                }
+            }
+            Arr::forget($param, ['USERNAME', 'ID_CARD', 'TEL', 'SEX', 'ADDRESS', 'SOURCE']);
+            $param['ORG_ID'] = $room['ORG_ID'];
+            empty($param['CHECKIN_DATE']) && $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
+            $param['STATE'] = strtotime($param['CHECKIN_DATE']) > time() ? 'WAIT_CHECKIN' : 'CHECKIN';
+
+            $rs0 = $this->checkinModel->save($param);
+            if (!$rs0) {
+                throw new Exception('入住操作失败');
+            }
+
+            if ($param['STATE'] == 'CHECKIN') {
+                $this->setRoomStatus($param['ROOM_ID'], $param['BED_ID'], 'checkin');
+            }
+            Db::commit();
+            return $rs0;
+        } catch (Exception $e) {
+            Db::rollback();
+            app_exception($e->getMessage());
+        }
+
+    }
+
+    public function editCheckin(array $param)
+    {
+        $room = $this->placeModel->find($param['ROOM_ID']);
+        if (!$room) {
+            app_exception('房间信息不存在');
+        }
+        $bed = $this->placeModel->find($param['BED_ID']);
+        if (!$bed) {
+            app_exception('床位信息不存在');
+        }
+
+        $checkin = $this->checkinModel->find($param['ID']);
+        if (empty($checkin)) {
+            app_exception('系统数据异常');
+        }
+        unset($param['ID']);
+        //房间钥匙总数
+        $allKey = $this->checkinModel
+            ->where('ROOM_ID', $param['ROOM_ID'])
+            ->where('ID', "<>", $checkin['ID'])
+            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+            ->column('ASSIGN_KEYS');
+        $prop = $this->placePropModel->getConf($room['NO']);
+        if (!empty($prop['KEYS_NUM'])) {
+            $allNum = array_sum(array_values($allKey));
+            if ($prop['KEYS_NUM'] < ($allNum + $param['ASSIGN_KEYS'])) {
+                app_exception('超出最大钥匙数量');
+            }
+        }
+        $param['STATE'] = strtotime($param['CHECKIN_DATE']) > time() ? 'WAIT_CHECKIN' : 'CHECKIN';
+
+        $rs0 = $checkin->save($param);
+        if (!$rs0) {
+            throw new Exception('入住操作失败');
+        }
+
+        if ($param['STATE'] == 'CHECKIN') {
+            $this->setRoomStatus($param['ROOM_ID'], $param['BED_ID'], 'checkin');
+        }
+
+        return $rs0;
+    }
+
+    public function setKeys(array $param)
+    {
+        $checkin = $this->checkinModel->find($param['ID']);
+        if (empty($checkin)) {
+            app_exception('系统数据异常');
+        }
+        unset($param['ID']);
+        $room = $this->placeModel->find($checkin['ROOM_ID']);
+        if (!$room) {
+            app_exception('房间信息不存在');
+        }
+        //房间钥匙总数
+        $prop = $this->placePropModel->getConf($room['NO']);
+
+        $data = [];
+        if (isset($param['ASSIGN_KEYS'])) {
+            if ($param['ASSIGN_KEYS'] < 0) app_exception('钥匙数不能为负');
+            $allKey = $this->checkinModel
+                ->where('ROOM_ID', $checkin['ROOM_ID'])
+                ->where('ID', "<>", $checkin['ID'])
+                ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+                ->column('ASSIGN_KEYS');
+            if (!empty($prop['KEYS_NUM'])) {
+                $allNum = array_sum(array_values($allKey));
+                if ($prop['KEYS_NUM'] < ($allNum + $param['ASSIGN_KEYS'])) {
+                    app_exception('超出最大钥匙数量');
+                }
+            }
+            $data['ASSIGN_KEYS'] = $param['ASSIGN_KEYS'];
+        }
+        if (isset($param['RETURN_KEYS'])) {
+            if ($param['RETURN_KEYS'] < 0) app_exception('钥匙数不能为负');
+
+            if (!empty($prop['KEYS_NUM'])) {
+                if ($prop['KEYS_NUM'] < $param['RETURN_KEYS']) {
+                    app_exception('超出最大归还钥匙数量');
+                }
+            }
+            $data['RETURN_KEYS'] = $param['RETURN_KEYS'];
+        }
+
+
+        if (empty($data)) {
+            app_exception('暂无数据更新');
+        }
+
+        return $checkin->save($data);
+    }
+
+    public function preCheckout(string $orgId, array $param)
+    {
+        $checkin = $this->checkinModel->find($param['ID']);
+        if (empty($checkin)) {
+            app_exception('系统数据异常');
+        }
+        //房间属性
+        $room = $this->placeModel
+            ->where('ID', $checkin['ROOM_ID'])
+            ->find();
+        if (in_array($room['LINK_TYPE'], ['3','5','6','12','15']) && empty($param['ELECTRIC'])) {
+            app_exception('用电度数不能为空');
+        }
+        //宿舍上个结算日
+        $electric = $param['ELECTRIC'] ?? 0;
+        $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);var_dump($eleRange);
+        $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
+        if (empty($feeArr)) {
+            app_exception('电费数据异常');
+        }
+        //返回当前退宿数据
+        $feeData = array_filter($feeArr, function ($it2) use ($param) {
+            return $it2['check_id'] == $param['ID'];
+        });
+        $feeData = reset($feeData);
+
+        $fee = [
+            'electric' => $feeData['electric'],
+            'subsidy' => $feeData['subsidy'],
+            'pay' => $feeData['pay'],
+            'sub' => $feeData['sub'],
+            'ASSIGN_KEYS' => $checkin['ASSIGN_KEYS']
+        ];
+
+        //缓存
+        $this->redis->set(sprintf(BaseCache::fee_emp, $checkin['PERSON_ID']), json_encode($feeArr), 180);
+        $this->redis->set(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']), $electric, 180);
+
+        return $fee;
+    }
+
+    /**
+     * 处理房间床位状态
+     * @param $roomId
+     * @param $bedId
+     * @param string $flag
+     * @return bool
+     * DateTime: 2024-03-14 9:44
+     */
+    public function setRoomStatus($roomId, $bedId, $flag='checkin')
+    {
+        $bed = $this->placeModel
+            ->alias('a')
+            ->join('dor_place_relation b', "a.ID=b.B_ID")
+            ->where('a.TYPE', 'BED')
+            ->where('b.A_ID', $roomId)
+            ->column('LINK_TYPE,STATUS', 'a.ID');
+        $bedLink = $this->placeModel->where('ID',$bedId)->value('LINK_TYPE');
+        //多人床位处理
+        $checkCnt = $this->checkinModel
+            ->where('BED_ID', $bedId)
+            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+            ->count('ID');
+        if ($bedLink == 'MULTI' && $checkCnt < 1) {
+            return true;
+        }
+
+        if ($flag == 'checkout') {
+            $used = array_filter($bed, function ($item){
+                return $item['STATUS'] == 'USED';
+            });
+            $roomStatus = count($used) <= 1 ? 'EMPTY' : 'VACANT';
+            $bedStatus = 'UNUSED';
+        } else {
+            $unused = array_filter($bed, function ($item){
+                return $item['STATUS'] == 'UNUSED';
+            });
+            $roomStatus = count($unused) <= 1 ? 'FULL' : 'VACANT';
+            $bedStatus = 'USED';
+        }
+
+        Db::startTrans();
+        try {
+            $rsRoom = $this->placeModel->find($roomId)->save(['STATUS'=>$roomStatus]);
+            $rsBed = $this->placeModel->find($bedId)->save(['STATUS'=>$bedStatus]);
+            if ($rsRoom === false || $rsBed === false) {
+                throw new Exception('房间床位同步失败');
+            }
+
+            Db::commit();
+            return true;
+        } catch (Exception $e) {
+            Db::rollback();
+            app_exception($e->getMessage());
+        }
+
+        return false;
+    }
+
+    public function getEmpCache($personId)
+    {
+        $empStr = $this->redis->get(sprintf(BaseCache::base_emp, $personId));
+        return !empty($empStr) ? json_decode($empStr, true) : [];
+    }
+
+    public function export(string $orgId, array $param)
+    {
+        $object = $this->checkinModel
+            ->field('ROOM_ID,PERSON_ID,PERSON_TYPE,CHECKIN_DATE,CHECKOUT_DATE,ASSIGN_KEYS,RETURN_KEYS,STATE');
+
+        if (!empty($orgId)) {
+            $object->where("ORG_ID", $orgId);
+        }
+        if (!empty($param['STATE'])) {
+            $object->where("STATE", $param['STATE']);
+        }
+        if (!empty($param['CHECKIN_START'])) {
+            $object->where("CHECKIN_DATE", '>=', $param['CHECKIN_START']);
+        }
+        if (!empty($param['CHECKIN_END'])) {
+            $object->where("CHECKIN_DATE", '<=', $param['CHECKIN_END']);
+        }
+        if (!empty($param['PERSON_ID'])) {
+            $object->where("PERSON_ID", $param['PERSON_ID']);
+        }
+
+        $list = $object
+            ->order('CHECKIN_DATE', 'desc')
+            ->select();
+        $list = collection($list)->toArray();
+
+        $roomIds = array_column($list, 'ROOM_ID');
+        $roomList = $this->placeModel->whereIn('ID', $roomIds)->column('ID,NAME,LINK_TYPE', 'ID');
+        $roomType = $this->configModel->getConf($orgId, "ROOM_TYPE");
+        $stateMap = $this->checkinModel->stateMap;
+
+        $data = [];
+        foreach ($list as $k=>$v) {
+            if (is_numeric($v['PERSON_ID'])) {
+                $emp = $this->visitorModel
+                    ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
+                    ->where('ID', $v['PERSON_ID'])
+                    ->find();
+                $v['PERSON_ID'] = '';
+            } else {
+                $emp = $this->getEmpCache($v['PERSON_ID']);
+            }
+            $roomInfo = $roomList[$v['ROOM_ID']] ?? [];
+
+            $data[] = [
+                'NAME' => $emp['name'] ?? '',
+                'PERSON_ID' => $v['PERSON_ID'],
+                'STATE' => $stateMap[$v['STATE']] ?? '',
+                'IDCARD' => $emp['idCard'] ?? '',
+                'TEL' => $emp['contactPhone'] ?? '',
+                'DEPT_NAME' => $emp['deptName'] ?? '',
+                'ROOM_NAME' => $roomInfo['NAME'] ?? '',
+                'ROOM_TYPE' => $roomType[$roomInfo['LINK_TYPE']] ?? '',
+                'CHECKIN_DATE' => $v['CHECKIN_DATE'],
+                'CHECKOUT_DATE' => $v['CHECKOUT_DATE'],
+                'ASSIGN_KEYS' => $v['ASSIGN_KEYS'],
+                'RETURN_KEYS' => $v['RETURN_KEYS'],
+            ];
+
+        }
+        //上传excel
+        $header = ['姓名','工号','入住状态','身份证','联系电话','部门','房间名','房间类型','入住时间','退宿时间','分配钥匙数','归还钥匙数'];
+        return CommonService::instance()->putExcel($header, $data, date('Y-m-d').'入住记录');
+    }
+
+    /**
+     * 待入住队列处理
+     * @param string $body
+     * @return int
+     * DateTime: 2024-03-28 17:25
+     */
+    public function queueWaitCheckin(string $body)
+    {
+        $data = json_decode($body, true);
+        if (empty($data)) {
+            return 0;
+        }
+        $empInfo = $this->getEmpCache($data['emp_id']);
+        if (empty($empInfo)) {
+            return 0;
+        }
+        $exist = $this->checkinModel
+            ->where('PERSON_ID', $data['emp_id'])
+            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+            ->value('ID');
+        if ($exist) {
+            return 0;
+        }
+
+        $rs0 = $this->checkinModel
+            ->save([
+                'PERSON_ID' => $data['emp_id'],
+                'PERSON_TYPE' => 'BASE_PERSON',
+                'CHECKIN_REASON' => '基地员工入住',
+                'STATE' => 'WAIT_CHECKIN',
+            ]);
+        if (!$rs0) {
+            return 1;
+        }
+        return 0;
+    }
+
+    public function visitInfo(string $idCard)
+    {
+        $info = $this->visitorModel
+            ->where('ID_CARD', $idCard)
+            ->field('CREATE_TIME,UPDATE_TIME', true)
+            ->find();
+        if (empty($info)) {
+            return [];
+        }
+
+        return $info;
+    }
+
+    /**
+     * @param string $orgId
+     * @param array $param
+     * @return string[]
+     * DateTime: 2024-06-03 10:36
+     */
+    public function changeOut(string $orgId,array $param)
+    {
+        $checkin = $this->checkinModel->find($param['CHECK_ID']);
+        if (empty($checkin)) {
+            app_exception('系统数据异常');
+        }
+        if (!in_array($checkin['STATE'], ['CHECKIN','WAIT_CHECKOUT'])) {
+            app_exception('入住状态异常，无法换宿');
+        }
+        //原房间属性
+        $roomLink = $this->placeModel
+            ->where('ID', $checkin['ROOM_ID'])
+            ->value('LINK_TYPE');
+        if (in_array($roomLink, ['3','5','6','12','15']) && empty($param['ELECTRIC'])) {
+            app_exception('用电度数不能为空');
+        }
+        $room = $this->placeModel->find($param['ROOM_ID']);
+        if (!$room) {
+            app_exception('房间信息不存在');
+        }
+        if (!in_array($room['STATUS'], ['EMPTY','VACANT'])) {
+            app_exception('房间状态异常，不可入住');
+        }
+
+        $bed = $this->placeModel->find($param['BED_ID']);
+        if (!$bed) {
+            app_exception('床位信息不存在');
+        }
+        if ($bed['STATUS'] != 'UNUSED') {
+            app_exception('床位状态不可用');
+        }
+
+        //房间钥匙总数
+        $allKey = $this->checkinModel
+            ->where('ROOM_ID', $param['ROOM_ID'])
+            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
+            ->column('ASSIGN_KEYS');
+        $prop = $this->placePropModel->getConf($room['NO']);
+        if (!empty($prop['KEYS_NUM'])) {
+            $allNum = array_sum(array_values($allKey));
+            if ($prop['KEYS_NUM'] < ($allNum + $checkin['ASSIGN_KEYS'])) {
+                app_exception('超出最大钥匙数量');
+            }
+        }
+
+        Db::startTrans();
+        try {
+            //退宿电费计算
+            $electric = $param['ELECTRIC'] ?? 0;
+            $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);
+            $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
+            //房间电费记录新增
+            ElectricService::instance()->eleHandle($room->toArray(), $electric);
+            $rs0 = ElectricService::instance()->feeHandle($feeArr);
+            if ($rs0['msg'] != 'success') {
+                app_exception('操作失败，请咨询管理员');
+            }
+
+            $dt = date('Y-m-d H:i:s');
+            //新增入住
+            $checkinNew = [
+                'ROOM_ID' => $param['ROOM_ID'],
+                'BED_ID' => $param['BED_ID'],
+                'PERSON_ID' => $checkin['PERSON_ID'],
+                'PERSON_TYPE' => $checkin['PERSON_TYPE'],
+                'CHECKIN_DATE' => date('Y-m-d', strtotime("+1 day")),
+                'ASSIGN_KEYS' => $checkin['ASSIGN_KEYS'],
+                'RETURN_KEYS' => $checkin['RETURN_KEYS'],
+                'ORG_ID' => $checkin['ORG_ID'],
+                'STATE' => 'CHECKIN',
+                'CHECK_ID' => str_join($checkin['ID'])
+            ];
+            $rs1 = $this->checkinModel->save($checkinNew);
+            if (!$rs1) {
+                throw new Exception('入住操作失败');
+            }
+            //退宿
+            $checkout = [
+                'STATE' =>  'CHECKOUT',
+                'CHECKOUT_DATE' =>  $dt,
+                'CHECKOUT_REASON' =>  '换宿',
+            ];
+            $rs2 = $checkin->save($checkout);
+            if ($rs2 === false) {
+                throw new Exception('换宿操作失败');
+            }
+
+            //更新床位状态
+            $this->setRoomStatus($checkin['ROOM_ID'], $checkin['BED_ID'], 'checkout');
+            $this->setRoomStatus($param['ROOM_ID'], $param['BED_ID'], 'checkin');
+
+            Db::commit();
+            return ['msg'=>'success'];
+        } catch (Exception $e) {
+            Db::rollback();
+            app_exception($e->getMessage());
+        }
+
+    }
+
+    /**
+     * 获取宿舍上个结算日
+     * @param $roomId
+     * @param $electric
+     * @return int|mixed|string
+     * DateTime: 2024-07-25 9:27
+     */
+    private function getRoomPre($roomId, $electric)
+    {
+        //宿舍上个结算日
+        $roomPre = $this->actionModel
+            ->alias('a')
+            ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
+            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
+            ->where('a.E_TYPE', 'ROOM')
+            ->where('a.E_ID', $roomId)
+            ->order('a.ID', 'desc')
+            ->field('a.ID,fp.END_TIME,fl.RECORD_DATA')->find();
+        //周期电量差
+        if (!empty($roomPre['RECORD_DATA']) && $electric > 0) {
+
+            $eleRange = bcsub($electric, bcdiv($roomPre['RECORD_DATA'], 100, 2), 2);
+            if ($eleRange < 0) {
+                app_exception('房间电费低于记录值');
+            }
+        } else {
+            $eleRange = $electric;
+        }
+
+        return $eleRange;
+    }
+}
