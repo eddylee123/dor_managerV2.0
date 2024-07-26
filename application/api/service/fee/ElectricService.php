@@ -214,22 +214,34 @@ class ElectricService extends BaseService
                             //个人补贴后电费
                             $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
                             if ($personEleRel <= 0) {
-                                throw new Exception('empty');
+                                //实际费用
+                                $feeArr[] = [
+                                    'check_id' => $it3['ID'],
+                                    'person_id' => $it3['PERSON_ID'],
+                                    'person_type' => $it3['PERSON_TYPE'],
+                                    'day' => $it3['day'],
+                                    'begin_time' => $it3['point'],
+                                    'end_time' => $endTimeStr,
+                                    'electric' => bcmul(100,$personEle),
+                                    'subsidy' => bcmul(100,$it3['subsidy']),
+                                    'pay' => 0,
+                                    'sub' => 0,
+                                ];
+                            } else {
+                                //实际费用
+                                $feeArr[] = [
+                                    'check_id' => $it3['ID'],
+                                    'person_id' => $it3['PERSON_ID'],
+                                    'person_type' => $it3['PERSON_TYPE'],
+                                    'day' => $it3['day'],
+                                    'begin_time' => $it3['point'],
+                                    'end_time' => $endTimeStr,
+                                    'electric' => bcmul(100,$personEleRel),
+                                    'subsidy' => bcmul(100,$it3['subsidy']),
+                                    'pay' => bcmul(100,bcmul($personEleRel, $elePrice, 2)),
+                                    'sub' => bcmul(100,bcmul($it3['subsidy'], $elePrice, 2)),
+                                ];
                             }
-
-                            //实际费用
-                            $feeArr[] = [
-                                'check_id' => $it3['ID'],
-                                'person_id' => $it3['PERSON_ID'],
-                                'person_type' => $it3['PERSON_TYPE'],
-                                'day' => $it3['day'],
-                                'begin_time' => $it3['point'],
-                                'end_time' => $endTimeStr,
-                                'electric' => bcmul(100,$personEleRel),
-                                'subsidy' => bcmul(100,$it3['subsidy']),
-                                'pay' => bcmul(100,bcmul($personEleRel, $elePrice, 2)),
-                                'sub' => bcmul(100,bcmul($it3['subsidy'], $elePrice, 2)),
-                            ];
                         }
                     }
                     return $feeArr;
