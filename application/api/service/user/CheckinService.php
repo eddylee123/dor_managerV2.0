@@ -500,7 +500,7 @@ class CheckinService extends BaseService
         $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
         if (empty($feeArr)) {
             app_exception('电费数据异常');
-        }var_dump($feeArr);exit();
+        }
         //返回当前退宿数据
         $feeData = array_filter($feeArr, function ($it2) use ($param) {
             return $it2['check_id'] == $param['ID'];
