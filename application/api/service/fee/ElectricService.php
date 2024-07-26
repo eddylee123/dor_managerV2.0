@@ -212,7 +212,12 @@ class ElectricService extends BaseService
                             //个人电费
                             $personEle = bcmul($it3['day'],$roomEleDay,2);
                             //个人补贴后电费
-                            $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
+                            if (in_array($roomInfo['LINK_TYPE'], ['6', '12'])) {
+                                $personEleRel = $personEle;
+                            } else {
+                                $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
+                            }
+
                             if ($personEleRel <= 0) {
                                 //实际费用
                                 $feeArr[] = [
