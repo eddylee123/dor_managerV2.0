@@ -61,57 +61,60 @@ class FeeService extends BaseService
 
         Db::startTrans();
         try {
-            //计费周期
-            $time = date('Y-m-d H:i:s');
-            foreach ($data as $item) {
-                $ledger = [];
-                $period = [
-                    'NAME' => $item['person_id'],
-                    'BEGIN_TIME' => $item['begin_time'],
-                    'END_TIME' => $item['end_time'],
-                    'DAYS' => $item['day'],
-                    'CREATE_TIME' => $time,
-                ];
-                $periodId = $this->feePeriodModel->insertGetId($period);
-                if (!$periodId) {
-                    throw new Exception('费用周期异常');
-                }
-                //动作
-                $action = [
-                    'E_ID' => $item['check_id'],
-                    'E_TYPE' => $item['person_type'] == 'TEMP_PERSON' ? 'VISITOR' : 'EMPLOYEE', //员工
-                    'NAME' => $item['person_id'],
-                    'FEE_PERIOD_ID' => $periodId,
-                    'CREATE_TIME' => $time,
-                ];
-                $actionId = $this->actionModel->insertGetId($action);
-                if (!$actionId) {
-                    throw new Exception('费用操作异常');
-                }
-                //费用台账
-                $ledger[] = [
-                    'E_ID' => $action['E_ID'],
-                    'E_TYPE' => $action['E_TYPE'],
-                    'BUSI_TYPE' => 'ELECTRIC_FEE',
-                    'ACTION_ID' => $actionId,
-                    'RECORD_DATA' => $item['pay'],
-                    'CREATE_TIME' => $time,
-                ];
-                if (!empty($item['sub']) && $item['sub'] > 0) {
-                    //补贴金额记录
+            $room = $this->placeModel->where('ID', $checkin['ROOM_ID'])->find();
+            if (in_array($room['LINK_TYPE'], Sys::RoomFeeCal)) {
+                //计费周期
+                $time = date('Y-m-d H:i:s');
+                foreach ($data as $item) {
+                    $ledger = [];
+                    $period = [
+                        'NAME' => $item['person_id'],
+                        'BEGIN_TIME' => $item['begin_time'],
+                        'END_TIME' => $item['end_time'],
+                        'DAYS' => $item['day'],
+                        'CREATE_TIME' => $time,
+                    ];
+                    $periodId = $this->feePeriodModel->insertGetId($period);
+                    if (!$periodId) {
+                        throw new Exception('费用周期异常');
+                    }
+                    //动作
+                    $action = [
+                        'E_ID' => $item['check_id'],
+                        'E_TYPE' => $item['person_type'] == 'TEMP_PERSON' ? 'VISITOR' : 'EMPLOYEE', //员工
+                        'NAME' => $item['person_id'],
+                        'FEE_PERIOD_ID' => $periodId,
+                        'CREATE_TIME' => $time,
+                    ];
+                    $actionId = $this->actionModel->insertGetId($action);
+                    if (!$actionId) {
+                        throw new Exception('费用操作异常');
+                    }
+                    //费用台账
                     $ledger[] = [
                         'E_ID' => $action['E_ID'],
                         'E_TYPE' => $action['E_TYPE'],
-                        'BUSI_TYPE' => 'ELECTRIC_SUBSIDY',
+                        'BUSI_TYPE' => 'ELECTRIC_FEE',
                         'ACTION_ID' => $actionId,
-                        'RECORD_DATA' => $item['sub'],
+                        'RECORD_DATA' => $item['pay'],
                         'CREATE_TIME' => $time,
                     ];
-                }
+                    if (!empty($item['sub']) && $item['sub'] > 0) {
+                        //补贴金额记录
+                        $ledger[] = [
+                            'E_ID' => $action['E_ID'],
+                            'E_TYPE' => $action['E_TYPE'],
+                            'BUSI_TYPE' => 'ELECTRIC_SUBSIDY',
+                            'ACTION_ID' => $actionId,
+                            'RECORD_DATA' => $item['sub'],
+                            'CREATE_TIME' => $time,
+                        ];
+                    }
 
-                $rs0 = $this->feeLedgerModel->insertAll($ledger);
-                if (!$rs0) {
-                    throw new Exception('账单生成失败');
+                    $rs0 = $this->feeLedgerModel->insertAll($ledger);
+                    if (!$rs0) {
+                        throw new Exception('账单生成失败');
+                    }
                 }
             }
 
@@ -122,7 +125,6 @@ class FeeService extends BaseService
                 throw new Exception('退宿操作失败，请稍后再试');
             }
             //房间电费记录新增
-            $room = $this->placeModel->where('ID', $checkin['ROOM_ID'])->find();
             if (in_array($room['LINK_TYPE'], Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
                 $feeNum = $this->redis->get(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']));
                 ElectricService::instance()->eleHandle($room->toArray(), $feeNum);
