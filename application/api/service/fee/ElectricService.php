@@ -12,6 +12,7 @@ use app\api\model\place\Place;
 use app\api\model\record\CheckinRecord;
 use app\api\service\BaseService;
 use app\api\service\user\CheckinService;
+use app\constant\Sys;
 use think\Db;
 use think\Exception;
 
@@ -116,7 +117,7 @@ class ElectricService extends BaseService
                 $roomInfo = $room[$roomId] ?? [];
                 if (empty($roomInfo)) throw new Exception();
 
-                if (in_array($roomInfo['LINK_TYPE'], ['1','2','3','5','6','12','15'])) {
+                if (in_array($roomInfo['LINK_TYPE'], Sys::RoomFeeCal)) {
                     foreach ($item as &$it) {
                         if (!empty($period[$it['ID']])) {
                             $pointTimeStr = date('Y-m-d', strtotime("+1 day",strtotime($period[$it['ID']])));

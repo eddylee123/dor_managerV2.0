@@ -15,6 +15,7 @@ use app\api\service\api\CommonService;
 use app\api\service\BaseService;
 use app\api\service\fee\ElectricService;
 use app\cache\BaseCache;
+use app\constant\Sys;
 use fast\Arr;
 use think\Db;
 use think\Exception;
@@ -487,7 +488,7 @@ class CheckinService extends BaseService
         $room = $this->placeModel
             ->where('ID', $checkin['ROOM_ID'])
             ->find();
-        if (in_array($room['LINK_TYPE'], ['3','5','6','12','15']) && empty($param['ELECTRIC'])) {
+        if (in_array($room['LINK_TYPE'], Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
             app_exception('用电度数不能为空');
         }
         //宿舍上个结算日
@@ -716,7 +717,7 @@ class CheckinService extends BaseService
         $roomLink = $this->placeModel
             ->where('ID', $checkin['ROOM_ID'])
             ->value('LINK_TYPE');
-        if (in_array($roomLink, ['3','5','6','12','15']) && empty($param['ELECTRIC'])) {
+        if (in_array($roomLink, Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
             app_exception('用电度数不能为空');
         }
         $room = $this->placeModel->find($param['ROOM_ID']);

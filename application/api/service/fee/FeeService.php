@@ -12,6 +12,7 @@ use app\api\service\api\CommonService;
 use app\api\service\BaseService;
 use app\api\service\user\CheckinService;
 use app\cache\BaseCache;
+use app\constant\Sys;
 use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use PhpOffice\PhpSpreadsheet\Reader\Xls;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
@@ -122,7 +123,7 @@ class FeeService extends BaseService
             }
             //房间电费记录新增
             $room = $this->placeModel->where('ID', $checkin['ROOM_ID'])->find();
-            if (in_array($room['LINK_TYPE'], ['3','5','6','12','15']) && empty($param['ELECTRIC'])) {
+            if (in_array($room['LINK_TYPE'], Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
                 $feeNum = $this->redis->get(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']));
                 ElectricService::instance()->eleHandle($room->toArray(), $feeNum);
             }
