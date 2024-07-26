@@ -207,7 +207,7 @@ class ElectricService extends BaseService
                             throw new Exception('empty');
                         }
                         //度数平均/天
-                        $roomEleDay = bcdiv($roomEle, $allDay, 2);var_dump($roomEle,$allDay);
+                        $roomEleDay = bcdiv($roomEle, $allDay, 2);
                         foreach ($item as $it3) {
                             //个人电费
                             $personEle = bcmul($it3['day'],$roomEleDay,2);
