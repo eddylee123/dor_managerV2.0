@@ -129,11 +129,15 @@ class ElectricService extends BaseService
                         $it['point'] = $pointTimeStr;
                         //补贴计算
                         $it['subsidy'] = 0;
-                        if ($check['PERSON_TYPE'] == 'TEMP_PERSON') continue;
+                        if ($check['PERSON_TYPE'] == 'TEMP_PERSON') {
+                            throw new Exception('empty');
+                        }
                         $emp = CheckinService::instance()->getEmpCache($it['PERSON_ID']);
                         empty($emp['rankName']) && $emp['rankName'] = '一线员工';
 
-                        if (empty($subsidyGroup[$emp['rankName']])) continue;
+                        if (empty($subsidyGroup[$emp['rankName']])) {
+                            throw new Exception('empty');
+                        }
 
                         foreach ($subsidyGroup[$emp['rankName']] as $it1) {
                             $subsidyInt = (int)$it1['QUANTITY'];
@@ -199,15 +203,19 @@ class ElectricService extends BaseService
 //                            $roomEle -= bcdiv($roomFee, $elePrice, 2);
 //                        }
 
-                        if ($roomEle <= 0) continue;
+                        if ($roomEle <= 0) {
+                            throw new Exception('empty');
+                        }
                         //度数平均/天
-                        $roomEleDay = bcdiv($roomEle, $allDay, 2);
+                        $roomEleDay = bcdiv($roomEle, $allDay, 2);var_dump($roomEle,$allDay);
                         foreach ($item as $it3) {
                             //个人电费
                             $personEle = bcmul($it3['day'],$roomEleDay,2);
                             //个人补贴后电费
                             $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
-                            if ($personEleRel <= 0) continue;
+                            if ($personEleRel <= 0) {
+                                throw new Exception('empty');
+                            }
 
                             //实际费用
                             $feeArr[] = [
