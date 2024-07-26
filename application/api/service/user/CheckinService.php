@@ -484,6 +484,9 @@ class CheckinService extends BaseService
         if (empty($checkin)) {
             app_exception('系统数据异常');
         }
+        if ($checkin['STATE'] != 'CHECKIN') {
+            app_exception('当前未入住');
+        }
         //房间属性
         $room = $this->placeModel
             ->where('ID', $checkin['ROOM_ID'])
@@ -497,7 +500,7 @@ class CheckinService extends BaseService
         $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
         if (empty($feeArr)) {
             app_exception('电费数据异常');
-        }
+        }var_dump($feeArr);exit();
         //返回当前退宿数据
         $feeData = array_filter($feeArr, function ($it2) use ($param) {
             return $it2['check_id'] == $param['ID'];
