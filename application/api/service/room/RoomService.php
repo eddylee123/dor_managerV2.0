@@ -126,6 +126,7 @@ class RoomService extends BaseService
         $data['ROOM'] = $room;
         $data['BED'] = $bed;
         $data['KEYS_NUM'] = $prop['KEYS_NUM'] ?? 0;
+        $data['SEX'] = $prop['SEX'] ?? 0;
         //房间当前使用钥匙数
         $userKey = $this->checkinModel
             ->where('ROOM_ID', $roomId)

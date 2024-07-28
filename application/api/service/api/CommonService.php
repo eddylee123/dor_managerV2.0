@@ -64,19 +64,10 @@ class CommonService extends BaseService
         $sheet = $spreadsheet->getActiveSheet();
 
         //设置内容
-//        $row = 1; // 从第二行开始填充数据
-//        foreach ($data as $rowData) {
-//            $index = 1;
-//            foreach ($rowData as $value) {
-//                $sheet->setCellValueExplicitByColumnAndRow($index, $row, $value, DataType::TYPE_STRING);
-//                $index++;
-//            }
-//            $row++;
-//        }
         $i = 1;
         $o = 2;
         foreach ($data['data'] as $key=>$v) {
-            if ($v['房间类型'] == '夫妻房') {
+            if ($v['房间类型']=='夫妻房' || $v['房间类型']=='合计床位数') {
                 //两行数据合并
                 $sheet->setCellValue('A'.$i, $v['房间类型']);
                 $sheet->setCellValue('B'.$i, $v['床位总数']);
