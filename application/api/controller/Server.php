@@ -710,9 +710,10 @@ class Server
             $room = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
             $bed = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
             $emp = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
-            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
             $personType = 'BASE_PERSON';
             !empty($houseC) && $house = substr($houseC, 0, 1);
+            !empty($checkinTime) && $checkinTime = format_time($checkinTime);
 
             $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
             $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
@@ -743,13 +744,14 @@ class Server
                         ->where(['PERSON_ID' => $emp])
                         ->order('ID','desc')
                         ->value('ID');
+
                     if (empty($checkIs)) {
                         $checkinData = [
                             'ROOM_ID' => $roomId,
                             'BED_ID' => $bedId,
                             'PERSON_ID' => $emp,
                             'PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON',
-                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'CHECKIN_DATE' => $checkinTime,
                             'ASSIGN_KEYS' => 0,
                             'RETURN_KEYS' => 0,
                             'STATE' => 'CHECKIN',
@@ -764,7 +766,7 @@ class Server
                 }
                 //更新床位状态
                 $this->placeModel
-                    ->where('BED_ID',$bedId)
+                    ->where('ID',$bedId)
                     ->update(['STATUS'=>!empty($emp) ? 'USED' : 'UNUSED']);
 
                 Db::commit();
@@ -775,7 +777,7 @@ class Server
                 continue;
             }
         }
-        echo 'success';
+        echo 'success'; exit();
     }
 
     /**
@@ -833,7 +835,7 @@ class Server
     {
         $index = Request::instance()->param('index', 0);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\初始化电费.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\房间初始化电量.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
