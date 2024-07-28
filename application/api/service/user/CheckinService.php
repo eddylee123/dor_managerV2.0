@@ -165,10 +165,7 @@ class CheckinService extends BaseService
 
         foreach ($list['data'] as &$v) {
             if (is_numeric($v['PERSON_ID'])) {
-                $emp = $this->visitorModel
-                    ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
-                    ->where('ID', $v['PERSON_ID'])
-                    ->find();
+                $emp = $emp = $this->getVisitor($v['PERSON_ID']);
                 $v['PERSON_ID'] = '';
             } else {
                 $emp = $this->getEmpCache($v['PERSON_ID']);
@@ -250,10 +247,7 @@ class CheckinService extends BaseService
             $check = $checkin[$v['ID']] ?? null;
             if ($check) {
                 if (is_numeric($check['PERSON_ID'])) {
-                    $emp = $this->visitorModel
-                        ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
-                        ->where('ID', $check['PERSON_ID'])
-                        ->find();
+                    $emp = $emp = $this->getVisitor($v['PERSON_ID']);
                     $v['PERSON_ID'] = '';
                 } else {
                     $emp = $this->getEmpCache($check['PERSON_ID']);
@@ -586,6 +580,15 @@ class CheckinService extends BaseService
         return !empty($empStr) ? json_decode($empStr, true) : [];
     }
 
+    public function getVisitor($personId)
+    {
+        $empStr = $this->visitorModel
+            ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
+            ->where('ID', $personId)
+            ->find();;
+        return !empty($empStr) ? $empStr->toArray() : [];
+    }
+
     public function export(string $orgId, array $param)
     {
         $object = $this->checkinModel
@@ -620,10 +623,7 @@ class CheckinService extends BaseService
         $data = [];
         foreach ($list as $k=>$v) {
             if (is_numeric($v['PERSON_ID'])) {
-                $emp = $this->visitorModel
-                    ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
-                    ->where('ID', $v['PERSON_ID'])
-                    ->find();
+                $emp = $this->getVisitor($v['PERSON_ID']);
                 $v['PERSON_ID'] = '';
             } else {
                 $emp = $this->getEmpCache($v['PERSON_ID']);

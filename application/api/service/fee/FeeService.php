@@ -173,8 +173,15 @@ class FeeService extends BaseService
             ->paginate(['list_rows' => $param['page_size'], 'page' => $param['page']])
             ->toArray();
 
+        $checkinService = new CheckinService();
         foreach ($list['data'] as &$v) {
-            $emp = CheckinService::instance()->getEmpCache($v['PERSON_ID']);
+            if (is_numeric($v['PERSON_ID'])) {
+                $emp = $checkinService->getVisitor($v['PERSON_ID']);
+                $v['PERSON_ID'] = '';
+            } else {
+                $emp = $checkinService->getEmpCache($v['PERSON_ID']);
+            }
+
             $v['EMP_NAME'] = $emp['name'] ?? '';
             $v['PERSON_LEVEL'] = $emp['rankName'] ?? '';
         }
@@ -442,8 +449,14 @@ class FeeService extends BaseService
         $list = collection($list)->toArray();
 
         $data = [];
+        $checkinService = new CheckinService();
         foreach ($list as &$v) {
-            $emp = CheckinService::instance()->getEmpCache($v['PERSON_ID']);
+            if (is_numeric($v['PERSON_ID'])) {
+                $emp = $checkinService->getVisitor($v['PERSON_ID']);
+                $v['PERSON_ID'] = '';
+            } else {
+                $emp = $checkinService->getEmpCache($v['PERSON_ID']);
+            }
 
             $data[] = [
                 'NAME' => $emp['name'] ?? '',
@@ -502,8 +515,14 @@ class FeeService extends BaseService
         $list = collection($list)->toArray();
 
         $data = [];
+        $checkinService = new CheckinService();
         foreach ($list as &$v) {
-            $emp = CheckinService::instance()->getEmpCache($v['PERSON_ID']);
+            if (is_numeric($v['PERSON_ID'])) {
+                $emp = $checkinService->getVisitor($v['PERSON_ID']);
+                $v['PERSON_ID'] = '';
+            } else {
+                $emp = $checkinService->getEmpCache($v['PERSON_ID']);
+            }
 
             $data[] = [
                 'NAME' => $emp['name'] ?? '',

@@ -6,6 +6,9 @@ namespace app\api\controller;
 
 use app\api\library\OrderMq;
 use app\api\model\config\Config;
+use app\api\model\fee\Action;
+use app\api\model\fee\FeeLedger;
+use app\api\model\fee\FeePeriod;
 use app\api\model\place\Place;
 use app\api\model\place\PlaceProp;
 use app\api\model\place\PlaceRelation;
@@ -28,6 +31,9 @@ class Server
     protected $configModel;
     protected $checkinModel;
     protected $visitorModel;
+    protected $actionModel;
+    protected $feePeriodModel;
+    protected $feeLedgerModel;
 
     public function __construct()
     {
@@ -37,6 +43,9 @@ class Server
         $this->configModel = new Config();
         $this->checkinModel = new CheckinRecord();
         $this->visitorModel = new Visitor();
+        $this->actionModel = new Action();
+        $this->feePeriodModel = new FeePeriod();
+        $this->feeLedgerModel = new FeeLedger();
     }
 
     public function test()
@@ -331,52 +340,6 @@ class Server
         echo 'success';
     }
 
-    /**
-     * 房间状态更新
-     * DateTime: 2024-04-28 13:32
-     */
-    public function initRoom()
-    {
-        Db::startTrans();
-        try {
-            $bedList = $this->placeModel
-                ->alias('a')
-                ->join('dor_place_relation b', "a.ID=b.B_ID")
-                ->where('a.TYPE', 'BED')
-//                ->where('b.A_ID', 417)
-                ->field('b.A_ID,a.ID BED_ID,a.NO,a.STATUS')
-                ->select();
-            $bedList = collection($bedList)->toArray();
-            $bedArr = $bedCnt = $bedInfo = [];
-            foreach ($bedList as $val) {
-                $bedArr[$val['A_ID']][] = $val;
-            }
-
-            foreach ($bedArr as $roomId => $v) {
-                $used = array_filter($v, function ($item) {
-                    return $item['STATUS'] == 'USED';
-                });
-
-                $bedCnt = [
-                    'ALL' => count($v),
-                    'NUM' => count($used),
-                ];
-                $subNull = count($v) - count($used);
-                if ($subNull != count($v)) {
-                    $status = $subNull == 0 ? 'FULL' : 'VACANT';
-                    $rs = $this->placeModel->where('ID', $roomId)->update(['STATUS' => $status]);
-                    if ($rs === false) {
-                        throw new Exception();
-                    }
-                }
-            }
-            Db::commit();
-        } catch (Exception $e) {
-            echo $e->getMessage().PHP_EOL;
-            Db::rollback();
-        }
-        echo 'success';
-    }
 
     /**
      * 更新临时人员
@@ -630,7 +593,102 @@ class Server
         echo 'success';
     }
 
-    public function upEmpNew()
+    /**
+     * 更新床位属性
+     * DateTime: 2024-04-28 13:33
+     */
+    public function upBed()
+    {
+        $index = Request::instance()->param('index', 0);
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V2\初始化需求数据-20240423.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            !empty($roomC) && $room = $roomC;
+            !empty($houseC) && $house = $houseC;
+
+            $roomId = $this->placeModel->where('NO', "$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO', "$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId)) {
+                continue;
+            }
+
+            $rs = $this->placeModel->where('ID',$bedId)->update([
+                'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
+            ]);
+
+        }
+        echo 'success';
+    }
+
+    /**
+     * 更新房间类型
+     * DateTime: 2024-07-28 16:03
+     */
+    public function upLinkType()
+    {
+        $index = Request::instance()->param('index', 1);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\房间属性\行管房间属性.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $room = $house = '';
+        for ($currentRow = 1; $currentRow <= $allRow; $currentRow++) {
+            $houseC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $type = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+
+            //A、B
+//            !empty($houseC) && $house = substr($houseC, 0, 1);
+//            !empty($roomC) && $room = substr($roomC, 1);
+            //C
+            !empty($roomC) && $room = $roomC;
+
+            $key = "C-$room";
+            $placeId = $this->placeModel->where('NO', $key)->where('LINK_TYPE',3)->value('ID');
+            if (empty($placeId)) {
+                continue;
+            }
+            if ($type == '主管级（含）以上') {
+                $rs = $this->placeModel->where('ID', $placeId)->fetchSql(true)->update(['LINK_TYPE'=>15]);
+                echo $rs.';'.PHP_EOL;
+            }
+        }
+//        echo 'success';
+        exit();
+    }
+
+    /**
+     * 更新7月入住人员
+     * DateTime: 2024-07-28 16:04
+     */
+    public function upEmpPre()
     {
         $index = Request::instance()->param('index', 0);
 
@@ -721,92 +779,56 @@ class Server
     }
 
     /**
-     * 更新床位属性
-     * DateTime: 2024-04-28 13:33
+     * 更新房间状态
+     * DateTime: 2024-07-28 16:05
      */
-    public function upBed()
+    public function initRoom()
     {
-        $index = Request::instance()->param('index', 0);
-        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
-        $roomT = array_flip($roomT);
-        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
-        $personT = array_flip($personT);
-
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\V2\初始化需求数据-20240423.xlsx';
-        $reader = new Xlsx();
-        if (!$PHPExcel = $reader->load($filePath)) {
-            app_exception('未知的文件格式');
-        }
-        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
-        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
-
-        $time = date('Y-m-d H:i:s');
-        $room = $house = '';
-        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
-            $houseC = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
-            $key = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
-            $roomType = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
-            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
-            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
-            $checkinTime = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
-            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
-            $emp = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
-            !empty($roomC) && $room = $roomC;
-            !empty($houseC) && $house = $houseC;
-
-            $roomId = $this->placeModel->where('NO', "$house-$room")->value('ID');
-            $bedId = $this->placeModel->where('NO', "$house-$room-$bed")->value('ID');
-            if (empty($roomId) || empty($bedId)) {
-                continue;
+        Db::startTrans();
+        try {
+            $bedList = $this->placeModel
+                ->alias('a')
+                ->join('dor_place_relation b', "a.ID=b.B_ID")
+                ->where('a.TYPE', 'BED')
+//                ->where('b.A_ID', 417)
+                ->field('b.A_ID,a.ID BED_ID,a.NO,a.STATUS')
+                ->select();
+            $bedList = collection($bedList)->toArray();
+            $bedArr = $bedCnt = $bedInfo = [];
+            foreach ($bedList as $val) {
+                $bedArr[$val['A_ID']][] = $val;
             }
 
-            $rs = $this->placeModel->where('ID',$bedId)->update([
-                'LINK_TYPE' => $bedType == '下铺' ? 'DOWN' : 'UP',
-            ]);
+            foreach ($bedArr as $roomId => $v) {
+                $used = array_filter($v, function ($item) {
+                    return $item['STATUS'] == 'USED';
+                });
 
+                $bedCnt = [
+                    'ALL' => count($v),
+                    'NUM' => count($used),
+                ];
+                $subNull = count($v) - count($used);
+                if ($subNull != count($v)) {
+                    $status = $subNull == 0 ? 'FULL' : 'VACANT';
+                    $rs = $this->placeModel->where('ID', $roomId)->update(['STATUS' => $status]);
+                    if ($rs === false) {
+                        throw new Exception();
+                    }
+                }
+            }
+            Db::commit();
+        } catch (Exception $e) {
+            echo $e->getMessage().PHP_EOL;
+            Db::rollback();
         }
         echo 'success';
     }
 
-    public function upLinkType()
-    {
-        $index = Request::instance()->param('index', 1);
-
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\房间属性\行管房间属性.xlsx';
-        $reader = new Xlsx();
-        if (!$PHPExcel = $reader->load($filePath)) {
-            app_exception('未知的文件格式');
-        }
-        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
-        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
-
-        $room = $house = '';
-        for ($currentRow = 1; $currentRow <= $allRow; $currentRow++) {
-            $houseC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-            $roomC = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
-            $type = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
-
-            //A、B
-//            !empty($houseC) && $house = substr($houseC, 0, 1);
-//            !empty($roomC) && $room = substr($roomC, 1);
-            //C
-            !empty($roomC) && $room = $roomC;
-
-            $key = "C-$room";
-            $placeId = $this->placeModel->where('NO', $key)->where('LINK_TYPE',3)->value('ID');
-            if (empty($placeId)) {
-                continue;
-            }
-            if ($type == '主管级（含）以上') {
-                $rs = $this->placeModel->where('ID', $placeId)->fetchSql(true)->update(['LINK_TYPE'=>15]);
-                echo $rs.';'.PHP_EOL;
-            }
-        }
-//        echo 'success';
-        exit();
-    }
-
+    /**
+     * 更新6月房间电费
+     * DateTime: 2024-07-28 16:05
+     */
     public function upElePre()
     {
         $index = Request::instance()->param('index', 0);
@@ -846,6 +868,93 @@ class Server
 
             $eleService->eleHandle($roomInfo->toArray(), $number);
 //            echo 1;exit;
+        }
+        echo 'success';
+    }
+
+    /**
+     * 更新5、6月入住电费记录
+     * DateTime: 2024-07-28 16:05
+     */
+    public function upEmpElePre()
+    {
+        $index = Request::instance()->param('index', 1);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\个人电费记录.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $eleService = new ElectricService();
+        $room = $house = '';
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
+            $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
+            $dayS = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $dayE = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
+            $number = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+
+            if (empty($emp)) continue;
+            !empty($dayS) && $dayS = format_time($dayS);
+            !empty($dayE) && $dayE = format_time($dayE);
+
+            //入住记录
+            $ck = $this->checkinModel
+                ->where('PERSON_ID',$emp)
+                ->order('ID','desc')
+                ->field('ID,PERSON_TYPE')->find();
+            if (empty($ck)) continue;
+
+            //计费周期
+            $time = date('Y-m-d H:i:s');
+            Db::startTrans();
+            try {
+                $ledger = [];
+                $period = [
+                    'NAME' => $emp,
+                    'BEGIN_TIME' => $dayS,
+                    'END_TIME' => $dayE,
+                    'DAYS' => get_day($dayS, $dayE),
+                    'CREATE_TIME' => $time,
+                ];
+                $periodId = $this->feePeriodModel->insertGetId($period);
+                if (!$periodId) {
+                    throw new Exception('周期异常');
+                }
+                //动作
+                $action = [
+                    'E_ID' => $ck['ID'],
+                    'E_TYPE' => $ck['PERSON_TYPE'] == 'TEMP_PERSON' ? 'VISITOR' : 'EMPLOYEE', //员工
+                    'NAME' => $emp,
+                    'FEE_PERIOD_ID' => $periodId,
+                    'CREATE_TIME' => $time,
+                ];
+                $actionId = $this->actionModel->insertGetId($action);
+                if (!$actionId) {
+                    throw new Exception('费用操作异常');
+                }
+                //费用台账
+                $ledger[] = [
+                    'E_ID' => $action['E_ID'],
+                    'E_TYPE' => $action['E_TYPE'],
+                    'BUSI_TYPE' => 'ELECTRIC_FEE',
+                    'ACTION_ID' => $actionId,
+                    'RECORD_DATA' => $number > 0 ? bcmul($number, 100) : 0,
+                    'CREATE_TIME' => $time,
+                ];
+
+                $rs0 = $this->feeLedgerModel->insertAll($ledger);
+                if (!$rs0) {
+                    throw new Exception('账单生成失败');
+                }
+                Db::commit();
+            } catch (Exception $e) {
+                Db::rollback();
+                app_exception($emp.$e->getMessage());
+            }
         }
         echo 'success';
     }
