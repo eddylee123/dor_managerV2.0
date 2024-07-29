@@ -229,8 +229,8 @@ class ElectricService extends BaseService
                                 'end_time' => $endTimeStr,
                                 'electric' => $electricD,
                                 'subsidy' => $subsidyD,
-                                'pay' => $payD,
-                                'sub' => $subD,
+                                'pay' => ceil($payD),
+                                'sub' => ceil($subD),
                             ];
                         }
                     }

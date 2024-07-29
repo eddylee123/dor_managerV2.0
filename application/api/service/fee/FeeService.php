@@ -419,6 +419,13 @@ class FeeService extends BaseService
 
     }
 
+    /**
+     * 电费明细导出
+     * @param string $orgId
+     * @param array $param
+     * @return mixed
+     * DateTime: 2024-07-29 10:16
+     */
     public function export(string $orgId, array $param)
     {
         $object = $this->ledgerCheckinModel
