@@ -500,20 +500,39 @@ class CheckinService extends BaseService
             return $it2['check_id'] == $param['ID'];
         });
         $feeData = reset($feeData);
+        //员工已产生电费
+        $startTimeStr = date('Y-m-01');
+        $feeLog = $this->actionModel
+            ->alias('a')
+            ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
+            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
+            ->where('a.NAME', $checkin['PERSON_ID'])
+            ->whereIn('fl.BUSI_TYPE', ['ELECTRIC_FEE','ELECTRIC_SUBSIDY'])
+            ->where('fp.BEGIN_TIME', '>=', date('Y-m-01'))
+            ->field('a.ID,fp.BEGIN_TIME,fp.END_TIME,fl.BUSI_TYPE,fl.RECORD_DATA')
+            ->select();
 
-        $fee = [
-            'electric' => $feeData['electric'],
-            'subsidy' => $feeData['subsidy'],
-            'pay' => $feeData['pay'],
-            'sub' => $feeData['sub'],
-            'ASSIGN_KEYS' => $checkin['ASSIGN_KEYS']
+        $fee = [];
+        foreach ($feeLog as $it) {
+            $fee[$it['ID']]['BEGIN_TIME'] = $it['BEGIN_TIME'];
+            $fee[$it['ID']]['END_TIME'] = $it['END_TIME'];
+            $fee[$it['ID']]['FEE'] = $it['BUSI_TYPE'] == 'ELECTRIC_FEE' ? $it['RECORD_DATA'] : 0;
+            $fee[$it['ID']]['SUBSIDY'] = $it['BUSI_TYPE'] == 'ELECTRIC_SUBSIDY' ? $it['RECORD_DATA'] : 0;
+        }
+        $feeEnd[] = [
+            'BEGIN_TIME' => $feeData['begin_time'],
+            'END_TIME' => $feeData['end_time'],
+            'FEE' => $feeData['pay'],
+            'SUBSIDY' => $feeData['sub'],
         ];
+        $FEE = array_merge($fee, $feeEnd);
+        $ASSIGN_KEYS = $checkin['ASSIGN_KEYS'];
 
         //缓存
         $this->redis->set(sprintf(BaseCache::fee_emp, $checkin['PERSON_ID']), json_encode($feeArr), 180);
         $this->redis->set(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']), $electric, 180);
 
-        return $fee;
+        return compact('FEE','ASSIGN_KEYS');
     }
 
     /**

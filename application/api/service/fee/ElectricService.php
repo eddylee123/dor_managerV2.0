@@ -72,13 +72,6 @@ class ElectricService extends BaseService
         $endTimeStr = date('Y-m-d 23:59:59');
         try {
             $feeArr = [];
-            //员工周期记录
-            $period = $this->actionModel
-                ->alias('a')
-                ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-                ->where('a.E_TYPE', 'EMPLOYEE')
-                ->where('a.E_ID', $checkId)
-                ->column('fp.END_TIME', 'a.E_ID');
             //房间属性
             $room = $this->placeModel
                 ->where('ID', $check['ROOM_ID'])
@@ -89,6 +82,14 @@ class ElectricService extends BaseService
                 ->where('STATE', 'CHECKIN')
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             $checkGroup = array_group_by($checkRoom, 'ROOM_ID');
+            //员工周期记录
+            $checkGIds = array_column($checkRoom, 'ID');
+            $period = $this->actionModel
+                ->alias('a')
+                ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
+                ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
+                ->whereIn('a.E_ID', $checkGIds)
+                ->column('fp.END_TIME', 'a.E_ID');
             //补贴配置
             $subsidyConf = $this->subsidyModel
                 ->where('ORG_ID', $orgId)
@@ -277,7 +278,7 @@ class ElectricService extends BaseService
             $period = $this->actionModel
                 ->alias('a')
                 ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-                ->where('a.E_TYPE', 'EMPLOYEE')
+                ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
                 ->whereIn('a.E_ID', $checkIds)
                 ->column('fp.END_TIME', 'a.E_ID');
             //房间属性
