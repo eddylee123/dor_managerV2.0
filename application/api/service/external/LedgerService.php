@@ -131,7 +131,7 @@ class LedgerService extends BaseService
             $LEDGER = [
                 'BUSI_TYPE' => $it['BUSI_TYPE'],
                 'FLAG' => $flag,
-                'RECORD_DATA' => $it['RECORD_DATA']
+                'RECORD_DATA' => abs($it['RECORD_DATA'])
             ];
         }
         $EMP_NO = reset($list)['EMP_NO'] ?? '';
