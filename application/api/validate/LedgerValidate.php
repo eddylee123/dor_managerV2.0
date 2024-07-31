@@ -12,7 +12,7 @@ class LedgerValidate extends Validate
      * 验证规则
      */
     protected $rule = [
-        'BUSI_TYPE'  => 'require|max:20',
+        'BUSI_TYPE'  => 'require|alphaDash|max:20',
         'FLAG'  => 'require',
         'RECORD_DATA'  => 'require|number|max:11',
     ];
@@ -22,6 +22,7 @@ class LedgerValidate extends Validate
      */
     protected $message = [
         'BUSI_TYPE.require' => '费用类型必须',
+        'BUSI_TYPE.alphaDash'     => '费用类型格式有误',
         'BUSI_TYPE.max'     => '费用类型不能超过20个字符',
         'FLAG.require' => '标识值必须',
         'RECORD_DATA.require' => '记录值必须',
