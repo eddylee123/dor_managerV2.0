@@ -936,8 +936,7 @@ function format_time($timevalue)
     }
 }
 
-//命令行日志
-function logs_write_cli($str , $line=__LINE__, $filename='order_cli'){
+function logger($str, $filename='', $line=__LINE__){
     if (empty($str)) {
         return '';
     }
@@ -952,13 +951,13 @@ function logs_write_cli($str , $line=__LINE__, $filename='order_cli'){
     else{
         $str1 = $str;
     }
-    $dir = '/application/data/dor_manager/runtime/log_cli/'.date('Ym').'/';
+    $dir = ROOT_PATH.'/runtime/logger/'.date('Ym').'/';
     is_dir($dir) OR mkdir($dir, 0777, true);
     $file = fopen( $dir. $filename . date('d') .'.log', 'a+'); // a模式就是一种追加模式，如果是w模式则会删除之前的内容再添加
-    fwrite($file, date('H:i:s'). ' '. $str1 . ",line$line\r\n");
-    //fwrite($file, $str1 . "\r\n");
+//    fwrite($file, date('H:i:s'). ' '. $str1 . ",line$line\r\n");
+    fwrite($file, $str1 . "\r\n");
     fclose($file);
-//    unset($file);
+    unset($file);
 }
 
 //二维数组分组
