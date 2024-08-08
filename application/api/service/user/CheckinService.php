@@ -99,8 +99,8 @@ class CheckinService extends BaseService
 
         $list = Db::query($sql);
         $info = reset($list);
-        $data['BED_NUM'] = $info['剩余床位'];
-        $data['CHECKING'] = $info['入住人数'];
+        $data['BED_NUM'] = $info['剩余床位'] ?? 0;
+        $data['CHECKING'] = $info['入住人数'] ?? 0;
 
         return $data;
     }
