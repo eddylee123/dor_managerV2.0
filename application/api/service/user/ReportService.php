@@ -345,7 +345,10 @@ class ReportService extends BaseService
                     ->where('ORG_ID',$orgId)
                     ->where('MONTH',$month)
                     ->find();
-                if (empty($exp)) {
+                if (!empty($exp)) {
+                    $expId = $exp['ID'];
+                    $exp->save(['EXPLAIN' => $explain]);
+                } else {
                     $expId = $this->lightExpModel
                         ->insertGetId([
                             'ORG_ID' => $orgId,
@@ -353,33 +356,22 @@ class ReportService extends BaseService
                             'EXPLAIN' => $explain,
                             'CREATE_TIME' => date('Y-m-d H:i:s'),
                         ]);
-                } else {
-                    $expId = $exp['ID'];
-                    $exp->save(['EXPLAIN' => $explain]);
                 }
             }
             //三灯数据
-            $info = $this->lightModel
+            $lightD = $this->lightModel
                 ->where('ORG_ID',$orgId)
                 ->where('MONTH',$month)
-                ->value('ID');
-            if (!empty($info)) {
-                //存在删除旧数据
-                $rs1 = $this->lightModel
-                    ->where('ORG_ID',$orgId)
-                    ->where('MONTH',$month)
-                    ->delete();
-                if ($rs1 === false) {
-                    throw new Exception('系统异常');
-                }
-            }
+                ->column('ID','HOUSE');
+
             foreach ($data as &$val) {
                 $val['ORG_ID'] = $orgId;
                 $val['MONTH'] = date('Y-m', strtotime($month));
                 !empty($expId) && $val['EXP_ID'] = $expId;
+                !empty($lightD[$val['HOUSE']]) && $val['ID'] = $lightD[$val['HOUSE']];
             }
 
-            $rs = $this->lightModel->allowField(true)->saveAll($data);
+            $rs = $this->lightModel->allowField(true)->replace()->saveAll($data);
             if ($rs === false) {
                 throw new Exception('操作失败，请稍后再试');
             }

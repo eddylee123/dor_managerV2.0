@@ -176,4 +176,13 @@ class Checkin extends BaseController
 
         app_response(200, $rs);
     }
+
+    public function infoByNo()
+    {
+        if (empty($this->Data['EMP_NO'])) app_exception('工号不能为空');
+
+        $rs = CheckinService::instance()->infoByNo($this->Data['EMP_NO']);
+
+        app_response(200, $rs);
+    }
 }

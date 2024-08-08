@@ -224,6 +224,22 @@ class CheckinService extends BaseService
         return $info;
     }
 
+    public function infoByNo(string $empNo)
+    {
+        $info = $this->checkinModel
+            ->alias('cr')
+            ->join('dor_place p','p.ID=cr.ROOM_ID')
+            ->field('cr.ID,cr.PERSON_ID EMP_NO,cr.CHECKIN_DATE,cr.CHECKOUT_DATE,cr.STATE,cr.ASSIGN_KEYS,p.NO,p.NAME')
+            ->whereIn('cr.STATE',['CHECKIN','WAIT_CHECKOUT'])
+            ->where('cr.PERSON_ID',$empNo)
+            ->find();
+        if (empty($info)) {
+            return [];
+        }
+
+        return $info->toArray();
+    }
+
     public function roomCheckin(int $roomId)
     {
         $bed = $this->placeModel

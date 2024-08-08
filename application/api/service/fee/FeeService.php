@@ -517,7 +517,7 @@ class FeeService extends BaseService
         $object->whereBetween("END_TIME", [$mStart, $mEnd]);
 
         $list = $object
-            ->group('E_ID')
+            ->group('PERSON_ID')
             ->select();
         $list = collection($list)->toArray();
 
