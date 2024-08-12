@@ -72,10 +72,14 @@ class LedgerService extends BaseService
                 ->where('ACTION_ID', $actionId)
                 ->column('ID','BUSI_TYPE');
             foreach ($param['LEDGER'] as $it) {
-                if (empty($it['RECORD_DATA']) || empty($it['FLAG'])) {
+                if (empty($it['FLAG'])) {
                     continue;
                 }
-                $dataR = $it['FLAG']=='add'? $it['RECORD_DATA'] : -$it['RECORD_DATA'];
+                $dataR = $it['RECORD_DATA'];
+                if ($it['FLAG']=='sub' && $it['RECORD_DATA'] > 0) {
+                    $dataR = -$it['RECORD_DATA'];
+                }
+
                 //存在旧记录
                 if (!empty($ledgerArr[$it['BUSI_TYPE']])) {
                     $this->feeLedgerModel
@@ -83,6 +87,7 @@ class LedgerService extends BaseService
                         ->update([
                             'RECORD_DATA' => $dataR,
                             'REMARK' => $it['REMARK'] ?? '',
+                            'UPDATE_TIME' => $time,
                         ]);
                 } else {
                     $ledger[] = [
@@ -91,13 +96,12 @@ class LedgerService extends BaseService
                         'BUSI_TYPE' => $it['BUSI_TYPE'],
                         'ACTION_ID' => $actionId,
                         'RECORD_DATA' => $dataR,
-                        'REMARK' => $it['REMARK'] ?? '',
-                        'CREATE_TIME' => $time,
+                        'REMARK' => $it['REMARK'] ?? ''
                     ];
                 }
             }
             if(!empty($ledger)) {
-                $rs0 = $this->feeLedgerModel->insertAll($ledger);
+                $rs0 = $this->feeLedgerModel->saveAll($ledger);
                 if (!$rs0) {
                     throw new Exception('账单生成失败');
                 }
