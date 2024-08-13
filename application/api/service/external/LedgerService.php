@@ -5,6 +5,8 @@ namespace app\api\service\external;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
+use app\api\model\place\PlaceRepair;
+use app\api\model\view\LedgerCheckin;
 use app\api\service\BaseService;
 use think\Db;
 use think\Exception;
@@ -15,12 +17,16 @@ class LedgerService extends BaseService
     protected $actionModel;
     protected $feePeriodModel;
     protected $feeLedgerModel;
+    protected $ledgerCheckinModel;
+    protected $repairModel;
 
     public function __construct()
     {
         $this->actionModel = new Action();
         $this->feePeriodModel = new FeePeriod();
         $this->feeLedgerModel = new FeeLedger();
+        $this->ledgerCheckinModel = new LedgerCheckin();
+        $this->repairModel = new PlaceRepair();
     }
 
     /**
@@ -124,6 +130,8 @@ class LedgerService extends BaseService
      */
     public function ledgerByNo(array $param)
     {
+        //台账
+        $LEDGER = [];
         $list = $this->actionModel
             ->alias('a')
             ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
@@ -133,7 +141,6 @@ class LedgerService extends BaseService
             ->field('a.ID,a.NAME EMP_NO,fl.BUSI_TYPE,fl.RECORD_DATA,fl.REMARK,fl.CREATE_TIME')
             ->select();
 
-        $LEDGER = [];
         foreach ($list as $it) {
             $flag = $it['RECORD_DATA'] > 0 ? 'add' : 'sub';
             $LEDGER[] = [
@@ -144,7 +151,25 @@ class LedgerService extends BaseService
             ];
         }
         $EMP_NO = reset($list)['EMP_NO'] ?? '';
+        //电费
+        $mStart = date('Y-m-01 00:00:00');
+        $mEnd = date('Y-m-t 23:59:59');
+        $electric = $this->ledgerCheckinModel
+            ->where("PERSON_ID", $param['EMP_NO'])
+            ->where("BUSI_TYPE", 'ELECTRIC_FEE')
+            ->whereBetween("END_TIME", [$mStart, $mEnd])
+            ->sum('RECORD_DATA');
+        //资产扣款
+        $repair = $this->repairModel
+            ->where('PERSON_ID',$param['EMP_NO'])
+            ->whereBetween('CREATE_TIME',[$mStart, $mEnd])
+            ->sum('AMOUNT');
+        $DORM = [
+            'ELECTRIC' => $electric,
+            'REPAIR' => $repair,
+            'KEYS' => 0,
+        ];
 
-        return compact('EMP_NO', 'LEDGER');
+        return compact('EMP_NO', 'LEDGER','DORM');
     }
 }
