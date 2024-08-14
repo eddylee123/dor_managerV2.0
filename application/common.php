@@ -887,6 +887,7 @@ function get_day($date1, $date2)
  */
 function curl_request($url, $method = '', $data = '', $header = [], $json=true)
 {
+    logger($data);
     $data_string = json_encode($data);
 
     $action = curl_init();
@@ -914,6 +915,7 @@ function curl_request($url, $method = '', $data = '', $header = [], $json=true)
         curl_setopt($action, CURLOPT_HTTPHEADER, $httpHeader);
     }
     $result = curl_exec($action);
+    logger($result);
     curl_close($action);
 
     return $result;
