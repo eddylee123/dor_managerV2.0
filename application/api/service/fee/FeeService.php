@@ -1,6 +1,7 @@
 <?php
 namespace app\api\service\fee;
 
+use app\api\library\Kww;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
@@ -134,6 +135,10 @@ class FeeService extends BaseService
 
             //处理房间床位状态
             CheckinService::instance()->setRoomStatus($checkin['ROOM_ID'], $checkin['BED_ID'],'checkout');
+            //住宿节点通知
+            if (is_numeric($checkin['PERSON_ID'])) {
+                Kww::leaveExec(['empNo'=>$checkin['PERSON_ID']]);
+            }
 
             return true;
         } catch (Exception $e) {
