@@ -15,6 +15,7 @@ class LedgerValidate extends Validate
         'BUSI_TYPE'  => 'require|alphaDash|max:20',
         'FLAG'  => 'require',
         'RECORD_DATA'  => 'require|number|max:11',
+        'REMARK'  => 'max:50',
     ];
 
     /**
@@ -28,6 +29,7 @@ class LedgerValidate extends Validate
         'RECORD_DATA.require' => '记录值必须',
         'RECORD_DATA.number'     => '记录值格式错误',
         'RECORD_DATA.max'     => '记录值不能超过11个字符',
+        'REMARK.max'     => '说明文字不能超过50个字符',
     ];
 
     /**
@@ -40,6 +42,6 @@ class LedgerValidate extends Validate
      * 验证场景
      */
     protected $scene = [
-        'ledger' => ['BUSI_TYPE','FLAG','RECORD_DATA'],
+        'ledger' => ['BUSI_TYPE','FLAG','RECORD_DATA','REMARK'],
     ];
 }
