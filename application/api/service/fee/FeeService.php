@@ -95,7 +95,7 @@ class FeeService extends BaseService
                     $ledger[] = [
                         'E_ID' => $action['E_ID'],
                         'E_TYPE' => $action['E_TYPE'],
-                        'BUSI_TYPE' => 'ELECTRIC_FEE',
+                        'BUSI_TYPE' => 'ELECTRIC_OUT',
                         'ACTION_ID' => $actionId,
                         'RECORD_DATA' => $item['pay'],
                         'CREATE_TIME' => $time,
