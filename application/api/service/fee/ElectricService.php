@@ -10,6 +10,8 @@ use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
 use app\api\model\place\Place;
 use app\api\model\record\CheckinRecord;
+use app\api\model\view\LedgerCheckin;
+use app\api\model\view\LedgerRoom;
 use app\api\service\BaseService;
 use app\api\service\user\CheckinService;
 use app\constant\Sys;
@@ -30,6 +32,8 @@ class ElectricService extends BaseService
     protected $subsidyModel;
     protected $feePeriodModel;
     protected $feeLedgerModel;
+    protected $ledgerRoomModel;
+    protected $ledgerCheckinModel;
 
     public function __construct()
     {
@@ -40,6 +44,8 @@ class ElectricService extends BaseService
         $this->subsidyModel = new SubsidyConfig();
         $this->feePeriodModel = new FeePeriod();
         $this->feeLedgerModel = new FeeLedger();
+        $this->ledgerRoomModel = new LedgerRoom();
+        $this->ledgerCheckinModel = new LedgerCheckin();
     }
 
     /**
@@ -493,17 +499,15 @@ class ElectricService extends BaseService
     {
         $time = date('Y-m-d H:i:s');
         $endTimeStr = date('Y-m-d 23:59:59');
-        Db::startTrans();
+//        Db::startTrans();
         try {
             $mulEle = bcmul($electric, 100);
             //是否已记录
-            $is = $this->actionModel
-                ->alias('a')
-                ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
-                ->where('a.E_TYPE', 'ROOM')
-                ->where('a.E_ID', $room['ID'])
-                ->where('fl.RECORD_DATA', $mulEle)
-                ->value('a.ID');
+            $is = $this->ledgerRoomModel
+                ->where('E_TYPE', 'ROOM')
+                ->where('E_ID', $room['ID'])
+                ->where('RECORD_DATA', $mulEle)
+                ->value('ID');
             if (!empty($is)) return true;
             //宿舍上个结算日
             $roomStart = $this->actionModel
@@ -559,10 +563,10 @@ class ElectricService extends BaseService
                 throw new Exception('账单生成失败');
             }
 
-            Db::commit();
+//            Db::commit();
             return true;
         } catch (Exception $e) {
-            Db::rollback();
+//            Db::rollback();
             app_exception($e->getMessage());
         }
     }
