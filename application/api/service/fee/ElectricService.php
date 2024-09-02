@@ -150,15 +150,19 @@ class ElectricService extends BaseService
                                 ) {
                                 //未跨周期
                                 $monthDays = date('t'); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
                                 $rangeDay = get_day($pointTimeStr, $endTimeStr);
-                                $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
+                                if ($monthDays == $rangeDay) {
+                                    $it['subsidy'] += $subsidyInt;
+                                } else {
+                                    $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
+                                    $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
+                                }
                             } elseif (date('md',strtotime($it1['BEGIN_TIME'])) <= date('md',$pointTime) &&
                                 date('md',strtotime($it1['END_TIME'])) >= date('md',$pointTime) &&
                                 date('md',strtotime($it1['END_TIME'])) <= date('md')) {
                                 //计算开始周期补贴
                                 $monthDays = date('t', $pointTime); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
+                                $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                 $rangeDay = get_day($pointTimeStr, date('Y-m-t', $pointTime));
                                 $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
                             } elseif (date('md',strtotime($it1['BEGIN_TIME'])) >= date('md',$pointTime) &&
@@ -166,7 +170,7 @@ class ElectricService extends BaseService
                                 date('md',strtotime($it1['END_TIME'])) >= date('md')) {
                                 //计算结束周期补贴
                                 $monthDays = date('t'); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
+                                $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                 $rangeDay = get_day(date('Y-m-01'), $endTimeStr);
                                 $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
                             }
@@ -211,7 +215,7 @@ class ElectricService extends BaseService
                             throw new Exception();
                         }
                         //度数平均/天
-                        $roomEleDay = bcdiv($roomEle, $allDay, 2);
+                        $roomEleDay = round($roomEle/$allDay, 4);
                         foreach ($item as $it3) {
                             //个人电费
                             $personEle = bcmul($it3['day'],$roomEleDay,2);
@@ -352,15 +356,19 @@ class ElectricService extends BaseService
                             ) {
                                 //未跨周期
                                 $monthDays = (int)get_day($item['BEGIN_TIME'],$item['END_TIME']); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
                                 $rangeDay = get_day(date('Y-m-d',$pointTime), $item['END_TIME']);
-                                $subNum += bcmul($subsidyDay, $rangeDay, 2);
+                                if ($monthDays == $rangeDay) {
+                                    $subNum += $subsidyInt;
+                                } else {
+                                    $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
+                                    $subNum += bcmul($subsidyDay, $rangeDay, 2);
+                                }
                             } elseif (date('md',strtotime($it2['BEGIN_TIME'])) <= date('md',$pointTime) &&
                                 date('md',strtotime($it2['END_TIME'])) >= date('md',$pointTime) &&
                                 date('md',strtotime($it2['END_TIME'])) <= date('md', $subTime)) {
                                 //计算开始周期补贴
                                 $monthDays = (int)date('t', $pointTime); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
+                                $subsidyDay = round($subsidyInt/$monthDays, 4);; //单日补贴度数
                                 $rangeDay = get_day($pointStr, date('Y-m-t', $pointTime));
                                 $subNum += bcmul($subsidyDay, $rangeDay, 2);
                             } elseif (date('md',strtotime($it2['BEGIN_TIME'])) >= date('md',$pointTime) &&
@@ -368,11 +376,10 @@ class ElectricService extends BaseService
                                 date('md',strtotime($it2['END_TIME'])) >= date('md', $subTime)) {
                                 //计算结束周期补贴
                                 $monthDays = (int)date('t', $subTime); // 获取当前月份的天数
-                                $subsidyDay = bcdiv($subsidyInt, $monthDays, 2); //单日补贴度数
+                                $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                 $rangeDay = get_day(date('Y-m-01'), $item['END_TIME']);
                                 $subNum += bcmul($subsidyDay, $rangeDay, 2);
                             }
-
                         }
                         $it1['subsidy'] = $subNum;
                     }
@@ -392,15 +399,17 @@ class ElectricService extends BaseService
 //                    }
                     if ($roomEle <= 0) continue;
                     //度数平均/天
-                    $roomEleDay = bcdiv($roomEle, $allDay, 2);
+                    $roomEleDay = round($roomEle / $allDay, 4);
 
                     foreach ($roomCheck as $it3) {
                         //个人电费
                         $personEle = bcmul($it3['day'],$roomEleDay,2);
                         //个人补贴后电费
                         $personEleRel = bcsub($personEle, $it3['subsidy'], 2);
-                        if ($personEleRel <= 0) continue;
+                        if ($personEleRel <= 0) $personEleRel = 0;
+
                         //实际费用
+                        $subsidyD = bcmul(100,$personEle>$it3['subsidy']?$it3['subsidy']:$personEle);
                         $feeArr[] = [
                             'check_id' => $it3['ID'],
                             'person_id' => $it3['PERSON_ID'],
@@ -409,9 +418,9 @@ class ElectricService extends BaseService
                             'begin_time' => $it3['point'],
                             'end_time' => $item['END_TIME'],
                             'electric' => $personEleRel,
-                            'subsidy' => $it3['subsidy'],
-                            'pay' => bcmul(100,bcmul($personEleRel, $elePrice, 2)),
-                            'sub' => bcmul(100,bcmul($it3['subsidy'], $elePrice, 2)),
+                            'subsidy' => $subsidyD,
+                            'pay' => $personEleRel > 0 ? bcmul(100,bcmul($personEleRel, $elePrice, 2)) : 0,
+                            'sub' => bcmul($subsidyD, $elePrice, 2),
                         ];
                     }
                 }
@@ -515,6 +524,7 @@ class ElectricService extends BaseService
                 ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
                 ->where('a.E_TYPE', 'ROOM')
                 ->where('a.E_ID', $room['ID'])
+                ->order('a.ID','DESC')
                 ->value('fp.END_TIME');
             if (!empty($roomStart)) {
                 $roomStart = date('Y-m-d', strtotime("+1 day", strtotime($roomStart)));

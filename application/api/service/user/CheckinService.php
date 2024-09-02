@@ -507,6 +507,9 @@ class CheckinService extends BaseService
         //宿舍上个结算日
         $electric = $param['ELECTRIC'] ?? 0;
         $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);
+        if ($eleRange < 0) {
+            app_exception('房间电费低于记录值');
+        }
         $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
         if (empty($feeArr)) {
             app_exception('电费数据异常');
@@ -792,6 +795,9 @@ class CheckinService extends BaseService
             //退宿电费计算
             $electric = $param['ELECTRIC'] ?? 0;
             $eleRange = $this->getRoomPre($checkin['ROOM_ID'], $electric);
+            if ($eleRange < 0) {
+                app_exception('房间电费低于记录值');
+            }
             $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
             //房间电费记录新增
             ElectricService::instance()->eleHandle($room->toArray(), $electric);
@@ -849,24 +855,26 @@ class CheckinService extends BaseService
      * @return int|mixed|string
      * DateTime: 2024-07-25 9:27
      */
-    private function getRoomPre($roomId, $electric)
+    public function getRoomPre($roomId, $electric, $calAuto=false)
     {
         //宿舍上个结算日
-        $roomPre = $this->actionModel
+        $object = $this->actionModel
             ->alias('a')
             ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
+            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID');
+        if ($calAuto) {
+            $object->where('a.STATUS','=', 'CAL_YES');
+        }
+
+        $roomPre = $object
             ->where('a.E_TYPE', 'ROOM')
             ->where('a.E_ID', $roomId)
             ->order('a.ID', 'desc')
-            ->field('a.ID,fp.END_TIME,fl.RECORD_DATA')->find();
+            ->field('a.ID,fl.RECORD_DATA')
+            ->find();
         //周期电量差
         if (!empty($roomPre['RECORD_DATA']) && $electric > 0) {
-
             $eleRange = bcsub($electric, bcdiv($roomPre['RECORD_DATA'], 100, 2), 2);
-            if ($eleRange < 0) {
-                app_exception('房间电费低于记录值');
-            }
         } else {
             $eleRange = $electric;
         }

@@ -317,7 +317,7 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 1);
+        $index = Request::instance()->param('index', 2);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\房间初始化电量.xlsx';
         $reader = new Xlsx();
@@ -329,7 +329,7 @@ class Server
 
         $eleService = new ElectricService();
         $room = $house = '';
-        for ($currentRow = 140; $currentRow <= $allRow; $currentRow++) {
+        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
             $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
             $number = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
 

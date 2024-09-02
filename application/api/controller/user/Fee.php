@@ -106,7 +106,7 @@ class Fee extends BaseController
      */
     public function autoCal()
     {
-        $rs = TaskService::instance()->autoCal('01');
+        $rs = TaskService::instance()->autoCal('06');
 
         app_response(200, $rs);
     }
