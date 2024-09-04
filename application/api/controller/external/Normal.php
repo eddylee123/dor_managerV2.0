@@ -25,4 +25,15 @@ class Normal extends BaseController
         $rs = NormalService::instance()->isCheckin($param['EMP_NO']);
         app_response(200, $rs);
     }
+
+    /**
+     * 住宿申请
+     * @param array $param
+     * DateTime: 2024-09-04 22:08
+     */
+    public function toCheckin(array $param)
+    {
+        $rs = NormalService::instance()->toCheckin($param['EMP_NO']);
+        app_response(200, $rs);
+    }
 }
