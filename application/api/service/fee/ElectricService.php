@@ -456,6 +456,7 @@ class ElectricService extends BaseService
                     'NAME' => $fee['person_id'],
                     'FEE_PERIOD_ID' => $periodId,
                     'CREATE_TIME' => $time,
+                    'STATUS'=>'CAL_YES',
                 ];
                 $actionId = $this->actionModel->insertGetId($action);
                 if (!$actionId) {
@@ -553,6 +554,7 @@ class ElectricService extends BaseService
                 'NAME' => $room['NAME'],
                 'FEE_PERIOD_ID' => $periodId,
                 'CREATE_TIME' => $time,
+                'STATUS'=>'CAL_YES',
             ];
             $actionId = $this->actionModel->insertGetId($action);
             if (!$actionId) {

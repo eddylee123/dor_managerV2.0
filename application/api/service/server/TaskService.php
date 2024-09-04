@@ -38,7 +38,7 @@ class TaskService extends BaseService
 //            ->where('END_TIME', '<=', $endTimeStr)
             ->where('DAYS', '>', 0)
             ->where('a.STATUS','<>', 'CAL_YES')
-            ->where('a.NAME','C-602')
+//            ->where('a.NAME','C-602')
             ->field('a.ID,a.E_ID,fp.BEGIN_TIME,fp.END_TIME,fl.RECORD_DATA')
             ->select();
         $list = collection($list)->toArray();
@@ -60,10 +60,6 @@ class TaskService extends BaseService
         //电费更新
         if (!empty($calArr)) {
             $res = ElectricService::instance()->calRoom($orgId, $calArr);
-            if ($res['msg'] == 'success') {
-                //更新状态
-                $this->actionModel->whereIn('ID',$upIds)->save(['STATUS'=>'CAL_YES']);
-            }
         }
 
         return true;
