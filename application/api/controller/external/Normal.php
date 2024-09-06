@@ -3,6 +3,7 @@ namespace app\api\controller\external;
 
 use app\api\controller\BaseController;
 use app\api\service\external\NormalService;
+use app\api\validate\NormalValidate;
 
 class Normal extends BaseController
 {
@@ -31,9 +32,15 @@ class Normal extends BaseController
      * @param array $param
      * DateTime: 2024-09-04 22:08
      */
-    public function toCheckin(array $param)
+    public function toCheckin()
     {
-        $rs = NormalService::instance()->toCheckin($param['EMP_NO']);
+        $param = $this->Data;
+        $validate = new NormalValidate();
+        $result = $validate->scene('add')->check($param);
+        if (!$result) {
+            app_exception($validate->getError());
+        }
+        $rs = NormalService::instance()->toCheckin($param);
         app_response(200, $rs);
     }
 }

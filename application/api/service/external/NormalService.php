@@ -32,25 +32,25 @@ class NormalService extends BaseService
     public function toCheckin(array $param)
     {
         $infoA = $this->applyModel
-            ->where('PERSON_ID',$param['empNum'])
+            ->where('PERSON_ID',$param['empNo'])
             ->where('STATUS', 'NODO')
             ->value('ID');
         if ($infoA) {
             app_exception('请勿重复申请');
         }
         $infoR = $this->checkinModel
-            ->where('PERSON_ID',$param['empNum'])
+            ->where('PERSON_ID',$param['empNo'])
             ->where('STATE', 'CHECKIN')
             ->value('ID');
         if ($infoR) {
             app_exception('您当前已入住');
         }
         $data = [
-            'PERSON_ID' => $param['empNum'],
+            'PERSON_ID' => $param['empNo'],
             'CHECKIN_DATE' => $param['beginTime'],
             'CHECKOUT_DATE' => date('Y-m-d 23:59:59', strtotime($param['endTime'])),
             'PERSON_TYPE' => 'BASE_PERSON',
-            'STATE' => 'NODO',
+            'STATUS' => 'NODO',
             'ORG_ID' => $param['orgId'],
             'ROOM_TYPE' => $param['roomType'],
         ];
