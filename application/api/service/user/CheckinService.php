@@ -9,6 +9,7 @@ use app\api\model\config\SubsidyConfig;
 use app\api\model\fee\Action;
 use app\api\model\place\Place;
 use app\api\model\place\PlaceProp;
+use app\api\model\record\CheckinApply;
 use app\api\model\record\CheckinRecord;
 use app\api\model\record\Visitor;
 use app\api\service\api\CommonService;
@@ -29,6 +30,7 @@ class CheckinService extends BaseService
     protected $placePropModel;
     protected $visitorModel;
     protected $actionModel;
+    protected $applyModel;
 
     public function __construct()
     {
@@ -42,6 +44,7 @@ class CheckinService extends BaseService
         $this->placePropModel = new PlaceProp();
         $this->visitorModel = new Visitor();
         $this->actionModel = new Action();
+        $this->applyModel = new CheckinApply();
 
     }
 
@@ -880,5 +883,81 @@ class CheckinService extends BaseService
         }
 
         return $eleRange;
+    }
+
+    /**
+     * 住宿申请审核
+     * @param array $param
+     * @return bool
+     * DateTime: 2024-09-08 21:50
+     */
+    public function applyCheckin(array $param)
+    {
+        $apply = $this->applyModel->get($param['APPLY_ID']);
+        if (empty($apply)) {
+            app_exception('住宿申请信息异常');
+        }
+        if ($apply['STATUS'] != 'NODO') {
+            app_exception('该申请已处理');
+        }
+        Db::startTrans();
+        try {
+            //新增入住
+            $data = [
+                'ROOM_ID' => $param['ROOM_ID'],
+                'BED_ID' => $param['BED_ID'],
+                'ASSIGN_KEYS' => $param['ASSIGN_KEYS'],
+                'CHECKIN_REASON' => $param['CHECKIN_REASON'],
+                'STATE' => 'CHECKIN',
+                'PERSON_ID' => $apply['PERSON_ID'],
+                'PERSON_TYPE' => $apply['PERSON_TYPE'],
+                'CHECKIN_DATE' => $apply['CHECKIN_DATE'],
+                'CHECKOUT_DATE' => $apply['CHECKOUT_DATE'],
+                'ORG_ID' => $apply['ORG_ID'],
+            ];
+            $rs1 = $this->checkinModel->save($data);
+            if (!$rs1) {
+                throw new Exception('入住登记失败');
+            }
+            //更新申请
+            $rs2 = $this->applyModel->save(['STATUS'=>'DONE']);
+            if (!$rs2) {
+                throw new Exception('操作失败');
+            }
+
+            Db::commit();
+            return true;
+        } catch (Exception $e) {
+            Db::rollback();
+            app_exception($e->getMessage());
+        }
+
+    }
+
+    /**
+     * 住宿申请状态更新
+     * @param array $param
+     * @return bool
+     * DateTime: 2024-09-08 21:57
+     */
+    public function applyChange(array $param)
+    {
+        $apply = $this->applyModel->get($param['APPLY_ID']);
+        if (empty($apply)) {
+            app_exception('住宿申请信息异常');
+        }
+        if ($apply['STATUS'] != 'NODO') {
+            app_exception('该申请已处理');
+        }
+        if (!in_array($param['STATUS'],['DONE','UNDO'])) {
+            app_exception('状态异常');
+        }
+
+        //更新申请
+        $rs2 = $this->applyModel->save(['STATUS'=>$param['STATUS']]);
+        if (!$rs2) {
+            throw new Exception('操作失败');
+        }
+        return true;
     }
 }

@@ -17,6 +17,7 @@ class CheckinValidate extends Validate
      */
     protected $rule = [
         'ID'  => 'require|number',
+        'APPLY_ID'  => 'require|number',
         'ROOM_ID'  => 'require|number',
         'BED_ID'  => 'require|number',
         'PERSON_ID'  => 'require|max:20',
@@ -42,6 +43,8 @@ class CheckinValidate extends Validate
     protected $message = [
         'ID.require' => 'ID必须',
         'ID.number'     => 'ID格式错误',
+        'APPLY_ID.require' => '申请ID必须',
+        'APPLY_ID.number'     => '申请ID格式错误',
         'ROOM_ID.require' => '房间ID必须',
         'ROOM_ID.number'     => '房间ID格式错误',
         'BED_ID.require' => '床位ID必须',
@@ -86,6 +89,8 @@ class CheckinValidate extends Validate
         'add' => ['ROOM_ID','BED_ID','PERSON_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','REMARK'],
         'add_temp' => ['ROOM_ID','BED_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','USERNAME','ID_CARD','TEL','SEX','REMARK'],
         'edit' => ['ID','ROOM_ID','BED_ID','PERSON_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','REMARK'],
+        'apply' => ['ROOM_ID','BED_ID','ASSIGN_KEYS','REMARK','APPLY_ID'],
+
     ];
 
 
