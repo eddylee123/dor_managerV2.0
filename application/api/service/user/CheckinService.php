@@ -920,7 +920,7 @@ class CheckinService extends BaseService
                 throw new Exception('入住登记失败');
             }
             //更新申请
-            $rs2 = $this->applyModel->save(['STATUS'=>'DONE']);
+            $rs2 = $apply->save(['STATUS'=>'DONE']);
             if (!$rs2) {
                 throw new Exception('操作失败');
             }
