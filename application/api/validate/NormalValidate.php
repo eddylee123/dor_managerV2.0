@@ -38,8 +38,6 @@ class NormalValidate extends Validate
         'personType.require' => '人员类型必须',
         'personType.max'     => '人员类型不能超过50个字符',
         'beginTime.require' => '入住时间必须',
-        'beginTime.require' => '退宿时间必须',
-        'endTime.require' => '入住时间必须',
         'endTime.require' => '退宿时间必须',
         'remark.max'     => '备注不能超过100个字符',
         'status.require' => '状态必须',
