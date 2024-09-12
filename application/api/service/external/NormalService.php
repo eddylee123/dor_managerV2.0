@@ -31,17 +31,7 @@ class NormalService extends BaseService
 
     public function toCheckin(array $param)
     {
-        $infoR = $this->checkinModel
-            ->where('PERSON_ID',$param['empNo'])
-            ->where('STATE', '<>', 'CHECKOUT')
-            ->value('STATE');
-        if ($infoR) {
-            if ($infoR == 'WAIT_CHECKIN') {
-                app_exception('您已申请住宿，请勿重复申请');
-            } else {
-                app_exception('您当前已办理入住');
-            }
-        }
+
         $data = [
             'PERSON_ID' => $param['empNo'],
             'CHECKIN_DATE' => $param['beginTime'],
@@ -57,6 +47,22 @@ class NormalService extends BaseService
             app_exception('住宿申请失败');
         }
 
+        return true;
+    }
+
+    public function check(string $empNo)
+    {
+        $infoR = $this->checkinModel
+            ->where('PERSON_ID',$empNo)
+            ->where('STATE', '<>', 'CHECKOUT')
+            ->value('STATE');
+        if ($infoR) {
+            if ($infoR == 'WAIT_CHECKIN') {
+                app_exception('您已申请住宿，请勿重复申请');
+            } else {
+                app_exception('您当前已办理入住');
+            }
+        }
         return true;
     }
 

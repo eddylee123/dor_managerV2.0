@@ -45,4 +45,24 @@ class Normal extends BaseController
         $rs = NormalService::instance()->toCheckin($param);
         app_response(200, $rs);
     }
+
+    /**
+     * 提交数据核验
+     * @return bool
+     * DateTime: 2024-09-12 17:12
+     */
+    public function dataValid()
+    {
+        if (empty($this->Data['action'])) {
+            app_exception('操作不存在');
+        }
+        switch ($this->Data['action']) {
+            case 'checkin_apply':
+                return NormalService::instance()->check($this->Data['empNo']);
+                break;
+            default:
+                return true;
+                break;
+        }
+    }
 }
