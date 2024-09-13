@@ -40,8 +40,9 @@ class Normal extends BaseController
         if (!$result) {
             app_exception($validate->getError());
         }
-        $param['beginTime'] = datetime($param['beginTime'] / 1000);
-        $param['endTime'] = datetime($param['endTime'] / 1000);
+
+        is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
+        is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
         $rs = NormalService::instance()->toCheckin($param);
         app_response(200, $rs);
     }
