@@ -56,8 +56,13 @@ class Normal extends BaseController
         if (empty($this->Data['action'])) {
             app_exception('操作不存在');
         }
+        $validate = new NormalValidate();
         switch ($this->Data['action']) {
             case 'checkin_apply':
+                $result = $validate->scene('valid_apply')->check($param);
+                if (!$result) {
+                    app_exception($validate->getError());
+                }
                 return NormalService::instance()->check($this->Data['empNo']);
                 break;
             default:

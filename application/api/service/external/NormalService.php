@@ -56,7 +56,7 @@ class NormalService extends BaseService
             ->where('PERSON_ID',$empNo)
             ->where('STATE', '<>', 'CHECKOUT')
             ->value('STATE');
-        if ($infoR) {
+        if (!empty($infoR)) {
             if ($infoR == 'WAIT_CHECKIN') {
                 app_exception('您已申请住宿，请勿重复申请');
             } else {

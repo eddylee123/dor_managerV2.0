@@ -60,6 +60,7 @@ class NormalValidate extends Validate
      */
     protected $scene = [
         'add' => ['empNo','beginTime','endTime','roomType','orgId'],
+        'valid_apply' => ['empNo']
     ];
 
 
