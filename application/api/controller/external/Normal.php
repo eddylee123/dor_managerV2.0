@@ -71,6 +71,6 @@ class Normal extends BaseController
                 break;
         }
 
-        return $rs;
+        app_response(200, $rs);
     }
 }
