@@ -64,11 +64,13 @@ class Normal extends BaseController
                 if (!$result) {
                     app_exception($validate->getError());
                 }
-                return NormalService::instance()->check($this->Data['empNo']);
+                $rs = NormalService::instance()->check($this->Data['empNo']);
                 break;
             default:
-                return true;
+                $rs = true;
                 break;
         }
+
+        return $rs;
     }
 }

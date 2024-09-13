@@ -63,7 +63,7 @@ class NormalService extends BaseService
                 app_exception('您当前已办理入住');
             }
         }
-        return '';
+        return true;
     }
 
 }
