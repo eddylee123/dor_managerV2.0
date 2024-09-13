@@ -59,7 +59,7 @@ class Normal extends BaseController
         $validate = new NormalValidate();
         switch ($this->Data['action']) {
             case 'checkin_apply':
-                $result = $validate->scene('valid_apply')->check($param);
+                $result = $validate->scene('valid_apply')->check($this->Data);
                 if (!$result) {
                     app_exception($validate->getError());
                 }
