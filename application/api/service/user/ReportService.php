@@ -60,7 +60,7 @@ class ReportService extends BaseService
             //外租宿舍
             $listOut = $this->getCnt($orgId, ['D','E']);
             $list = array_merge($list, $listOut);
-//var_dump($listOut);exit();
+
             $emptyArr = $this->placeModel
                 ->where('TYPE','ROOM')
                 ->where('STATUS','EMPTY')
