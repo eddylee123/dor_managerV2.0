@@ -59,6 +59,11 @@ class ReportService extends BaseService
 
             //外租宿舍
             $listOut = $this->getCnt($orgId, ['D','E']);
+            $listOut = array_map(function ($it) {
+                $it['LINK_TYPE'] = 100;
+                return $it;
+            }, $listOut);
+
             $list = array_merge($list, $listOut);
 
             $emptyArr = $this->placeModel
@@ -75,7 +80,7 @@ class ReportService extends BaseService
 //                $manN = $empty['男空房间'] ?? 0;
 //                $womanN = $empty['女空房间'] ?? 0;
                 $val['空房间数'] = $emptyArr[$val['LINK_TYPE']] ?? 0;
-                if (in_array($val['HOUSE_TYPE'], ['D','E'])) {
+                if ($val['LINK_TYPE'] == 100) {
                     $val['房间类型'] = '外租宿舍员工床位数';
                 } else {
                     $val['房间类型'] = $roomT[$val['LINK_TYPE']] ?? '';
@@ -116,7 +121,6 @@ class ReportService extends BaseService
         $hArr = "'".implode("','", $house)."'";
         $sql = "SELECT 
             LINK_TYPE,
-            HOUSE_TYPE,
             SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工未住,
             SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工已住,
             SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 女员工已住,
@@ -127,7 +131,7 @@ class ReportService extends BaseService
             COUNT(DISTINCT ID) 房间总数 
             FROM (
             SELECT a.*,b.* FROM (
-            SELECT p.ID,p.NO,p.LINK_TYPE,p.HOUSE_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
+            SELECT p.ID,p.NO,p.LINK_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
             FROM dor_place p
             LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
             WHERE pp.FIELD_VALUE IS NOT NULL AND p.HOUSE_TYPE IN ($hArr) 
