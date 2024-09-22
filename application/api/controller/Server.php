@@ -64,7 +64,7 @@ class Server
         $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
         $personT = array_flip($personT);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\E栋.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\实施\E.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -89,12 +89,10 @@ class Server
             $tel = trim($currentSheet->getCellByColumnAndRow(12, $currentRow)->getValue());
             $key = intval($currentSheet->getCellByColumnAndRow(15, $currentRow)->getValue());
             $idCard = intval($currentSheet->getCellByColumnAndRow(16, $currentRow)->getValue());
+            $remark = trim($currentSheet->getCellByColumnAndRow(21, $currentRow)->getValue());
 
             if (empty($room)) continue;
 //            var_dump($idCard);
-//            $bedType = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
-//            $personType = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
-
             !empty($houseC) && $house = substr($houseC, 0, 1);
             !empty($checkinTime) && $checkinTime = format_time($checkinTime);
 
@@ -136,40 +134,45 @@ class Server
                     }
                 }
                 if (!empty($bed)) {
-                    //床位
-                    if ($name === "0") {
-                        $lt = 'MISC';
-                    } elseif (strpos($roomType,'夫妻') !== false) {
-                        $lt = 'MULTI';
+                    $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
+                    if (empty($bedId)) {
+                        //床位
+                        if ($name === "0") {
+                            $lt = 'MISC';
+                        } elseif (strpos($roomType, '夫妻') !== false) {
+                            $lt = 'MULTI';
+                        } else {
+                            $lt = $up ? 'UP' : 'DOWN';
+                            $up = !$up;
+                        }
+                        $bedData = [
+                            'NO' => "$house-$room-$bed",
+                            'NAME' => '床位' . $bed,
+                            'SEQ' => (int)$bed,
+                            'ORG_ID' => '06',
+                            'TYPE' => 'BED',
+                            'LINK_TYPE' => $lt,
+                            'HOUSE_TYPE' => $house,
+                            'STATUS' => !empty($emp) ? 'USED' : 'UNUSED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $bedId = $this->placeModel->insertGetId($bedData);
+                        if (!$bedId) {
+                            throw new Exception();
+                        }
+                        //关联
+                        $relData = [
+                            'A_ID' => $roomId,
+                            'B_ID' => $bedId,
+                            'RELATION_TYPE' => 'ROOM_BED',
+                            'CREATE_TIME' => $time
+                        ];
+                        $relId = $this->placeRelModel->insert($relData);
+                        if (!$relId) {
+                            throw new Exception();
+                        }
                     } else {
-                        $lt = $up ? 'UP' : 'DOWN';
-                        $up = !$up;
-                    }
-                    $bedData = [
-                        'NO' => "$house-$room-$bed",
-                        'NAME' => '床位'.$bed,
-                        'SEQ' => (int)$bed,
-                        'ORG_ID' => '06',
-                        'TYPE' => 'BED',
-                        'LINK_TYPE' => $lt,
-                        'HOUSE_TYPE' => $house,
-                        'STATUS' => !empty($emp) ? 'USED' : 'UNUSED',
-                        'CREATE_TIME' => $time
-                    ];
-                    $bedId = $this->placeModel->insertGetId($bedData);
-                    if (!$bedId) {
-                        throw new Exception();
-                    }
-                    //关联
-                    $relData = [
-                        'A_ID' => $roomId,
-                        'B_ID' => $bedId,
-                        'RELATION_TYPE' => 'ROOM_BED',
-                        'CREATE_TIME' => $time
-                    ];
-                    $relId = $this->placeRelModel->insert($relData);
-                    if (!$relId) {
-                        throw new Exception();
+                        var_dump($bedId);
                     }
                     //入住
                     if (!empty($checkinTime)) {
@@ -185,6 +188,7 @@ class Server
                                 'RETURN_KEYS' => 0,
                                 'STATE' => 'CHECKIN',
                                 'ORG_ID' => '06',
+                                'REMARK' => $remark ?? '',
                                 'CREATE_TIME' => $time
                             ];
                         } elseif (!empty($idCard)) {
@@ -223,6 +227,7 @@ class Server
                                 'RETURN_KEYS' => 0,
                                 'STATE' => 'CHECKIN',
                                 'ORG_ID' => '06',
+                                'REMARK' => $remark ?? '',
                                 'CREATE_TIME' => $time
                             ];
                         }
@@ -278,7 +283,7 @@ class Server
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
         }
-        $currentSheet = $PHPExcel->getSheet(3);  //读取文件中的第一个工作表
+        $currentSheet = $PHPExcel->getSheet(5);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
         $time = date('Y-m-d H:i:s');
@@ -371,7 +376,7 @@ class Server
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
         }
-        $currentSheet = $PHPExcel->getSheet(3);  //读取文件中的第一个工作表
+        $currentSheet = $PHPExcel->getSheet(5);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
         $time = date('Y-m-d H:i:s');
