@@ -53,12 +53,13 @@ class ReportService extends BaseService
             SELECT p.ID,p.NO,p.LINK_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
             FROM dor_place p
             LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
-            WHERE pp.FIELD_VALUE IS NOT NULL AND pp.HOUSE_TYPE IN ('A','B','C') 
+            WHERE pp.FIELD_VALUE IS NOT NULL AND p.HOUSE_TYPE IN ('A','B','C') 
             AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a 
             LEFT JOIN (
-            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr 
+            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE 
+            FROM dor_place_relation pr 
             LEFT JOIN dor_place bp ON pr.B_ID=bp.ID 
-            WHERE pr.A_ID IS NOT NULL AND pp.HOUSE_TYPE IN ('A','B','C') 
+            WHERE pr.A_ID IS NOT NULL AND bp.HOUSE_TYPE IN ('A','B','C') 
             AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) b ON a.ID = b.A_ID 
             WHERE b.A_ID IS NOT NULL) c 
             GROUP BY LINK_TYPE";
