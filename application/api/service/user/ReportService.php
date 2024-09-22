@@ -38,34 +38,8 @@ class ReportService extends BaseService
 
     public function daily(string $orgId)
     {
-        $sql = "SELECT 
-            LINK_TYPE,
-            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工未住,
-            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工已住,
-            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 女员工已住,
-            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 女员工未住,
-            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'USED' AND BP_TYPE = 'MISC' then 1 else 0 end) 男员工杂物,
-            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'UNUSED' AND BP_TYPE = 'MISC' then 1 else 0 end) 女员工杂物,
-            COUNT(B_ID) 床位总数,
-            COUNT(DISTINCT ID) 房间总数 
-            FROM (
-            SELECT a.*,b.* FROM (
-            SELECT p.ID,p.NO,p.LINK_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
-            FROM dor_place p
-            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
-            WHERE pp.FIELD_VALUE IS NOT NULL AND p.HOUSE_TYPE IN ('A','B','C') 
-            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a 
-            LEFT JOIN (
-            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE 
-            FROM dor_place_relation pr 
-            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID 
-            WHERE pr.A_ID IS NOT NULL AND bp.HOUSE_TYPE IN ('A','B','C') 
-            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) b ON a.ID = b.A_ID 
-            WHERE b.A_ID IS NOT NULL) c 
-            GROUP BY LINK_TYPE";
-
-        $list = Db::query($sql);
-
+        //厂内
+        $list = $this->getCnt($orgId, ['A','B','C']);
         $data = [];
         if (!empty($list)) {
 //            $emptySql = "SELECT
@@ -83,6 +57,10 @@ class ReportService extends BaseService
 //            $emptyArr = Db::query($emptySql);
 //            $emptyArr = array_group_by($emptyArr, 'LINK_TYPE');
 
+            //外租宿舍
+            $listOut = $this->getCnt($orgId, ['D','E']);
+            $list = array_merge($list, $listOut);
+//var_dump($listOut);exit();
             $emptyArr = $this->placeModel
                 ->where('TYPE','ROOM')
                 ->where('STATUS','EMPTY')
@@ -97,10 +75,17 @@ class ReportService extends BaseService
 //                $manN = $empty['男空房间'] ?? 0;
 //                $womanN = $empty['女空房间'] ?? 0;
                 $val['空房间数'] = $emptyArr[$val['LINK_TYPE']] ?? 0;
-                $val['房间类型'] = $roomT[$val['LINK_TYPE']] ?? '';
+                if (in_array($val['HOUSE_TYPE'], ['D','E'])) {
+                    $val['房间类型'] = '外租宿舍员工床位数';
+                } else {
+                    $val['房间类型'] = $roomT[$val['LINK_TYPE']] ?? '';
+                }
+
                 unset($val['LINK_TYPE']);
                 $data[] = $val;
             }
+
+
             //统计求和
             $data[] = [
                 '男员工已住' => array_sum(array_column($data, '男员工已住')),
@@ -124,6 +109,41 @@ class ReportService extends BaseService
         $data = $this->daily($orgId);
 
         return CommonService::instance()->putDaily($data, '日报');
+    }
+
+    public function getCnt(string $orgId, array $house)
+    {
+        $hArr = "'".implode("','", $house)."'";
+        $sql = "SELECT 
+            LINK_TYPE,
+            HOUSE_TYPE,
+            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工未住,
+            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 男员工已住,
+            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 女员工已住,
+            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 女员工未住,
+            SUM(CASE WHEN SEX = 1 AND BP_STATUS = 'USED' AND BP_TYPE = 'MISC' then 1 else 0 end) 男员工杂物,
+            SUM(CASE WHEN SEX = 0 AND BP_STATUS = 'UNUSED' AND BP_TYPE = 'MISC' then 1 else 0 end) 女员工杂物,
+            COUNT(B_ID) 床位总数,
+            COUNT(DISTINCT ID) 房间总数 
+            FROM (
+            SELECT a.*,b.* FROM (
+            SELECT p.ID,p.NO,p.LINK_TYPE,p.HOUSE_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
+            FROM dor_place p
+            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
+            WHERE pp.FIELD_VALUE IS NOT NULL AND p.HOUSE_TYPE IN ($hArr) 
+            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a 
+            LEFT JOIN (
+            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE 
+            FROM dor_place_relation pr 
+            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID 
+            WHERE pr.A_ID IS NOT NULL 
+            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) b ON a.ID = b.A_ID 
+            WHERE b.A_ID IS NOT NULL) c";
+        if (in_array('A', $house)){
+            //厂内
+            $sql .= " GROUP BY LINK_TYPE";
+        }
+            return Db::query($sql);
     }
 
     public function repairList(string $orgId, array $param)
