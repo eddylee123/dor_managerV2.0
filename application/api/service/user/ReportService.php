@@ -82,6 +82,8 @@ class ReportService extends BaseService
                 $val['空房间数'] = $emptyArr[$val['LINK_TYPE']] ?? 0;
                 if ($val['LINK_TYPE'] == 100) {
                     $val['房间类型'] = '外租宿舍员工床位数';
+                }elseif ($val['LINK_TYPE'] == 99) {
+                    $val['房间类型'] = '招待房/外来人员床位数';
                 } else {
                     $val['房间类型'] = $roomT[$val['LINK_TYPE']] ?? '';
                 }
@@ -159,7 +161,7 @@ class ReportService extends BaseService
             COUNT(DISTINCT ID) 房间总数 
             FROM (
             SELECT a.*,b.* FROM (
-            SELECT p.ID,p.NO,p.LINK_TYPE,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
+            SELECT IF(p.LINK_TYPE IN (4,6,11,13,14),99,p.LINK_TYPE) LINK_TYPE,p.ID,p.NO,p.`STATUS`,SUBSTRING(SUBSTRING_INDEX(FIELD_VALUE,':',-1),1,1) SEX 
             FROM dor_place p
             LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
             WHERE pp.FIELD_VALUE IS NOT NULL AND p.HOUSE_TYPE IN ($hArr) 
