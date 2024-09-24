@@ -48,7 +48,7 @@ class Kww
             'params' => $param
         ];
         $body = [
-            "service" => "employee.info.save",
+            "service" => "notice.msg.send",
             "version" => "1.0.0",
             "data" => json_encode($data)
         ];
