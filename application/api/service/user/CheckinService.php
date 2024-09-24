@@ -405,14 +405,16 @@ class CheckinService extends BaseService
                 //发送微信通知
                 //{\"thing1\":\"朱\",\"character_string2\":\"1-101\",\"thing3\":\"李文卓\",\"phone_number4\":\"18673104270\",\"url\":\"https://www.baidu.com\"}
                 $emp = $this->getEmpCache($param['PERSON_ID']);
-                if (!$emp) {
+
+                if ($emp) {
                     $sendPar = [
                         'thing1' => $emp['name'],
                         'character_string2' => $room['NAME'],
                         'thing3' => '',
-                        'phone_number4' => $emp['contactPhone']
+                        'phone_number4' => $emp['phone']
                     ];
-                    Kww::sendMsg($sendPar);
+                    $rs1 = Kww::sendMsg($sendPar);
+                    var_dump($rs1);exit();
                 }
 
             } else {
