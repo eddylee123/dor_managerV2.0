@@ -44,7 +44,7 @@ class Kww
             'appId' => '202409170001',
             'templateCode' => '4001',
             'noticeType' => 'TMS',
-            'address' => 'oq98f6xbTrOGhwMt6rLa3ASAasoQ',
+            'address' => 'oq98f67ftAMEgS_jkSgyv5FtukfA',
             'params' => $param
         ];
         $body = [
