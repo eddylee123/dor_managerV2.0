@@ -892,7 +892,8 @@ function curl_request($url, $method = '', $data = '', $header = [], $json=true)
 
     $action = curl_init();
     curl_setopt($action, CURLOPT_URL, $url);
-    curl_setopt($action, CURLOPT_CONNECTTIMEOUT, 60);
+    curl_setopt($action, CURLOPT_TIMEOUT, 30); // 设置超时时间为30秒
+    curl_setopt($action, CURLOPT_CONNECTTIMEOUT, 10); // 设置连接超时时间为10秒
     curl_setopt($action, CURLOPT_RETURNTRANSFER, 1);
     curl_setopt($action, CURLOPT_HEADER, 0);
     curl_setopt($action, CURLOPT_SSL_VERIFYPEER, 0);

@@ -37,17 +37,20 @@ class Kww
         return $data;
     }
 
-    public static function sendSms($param)
+    public static function sendMsg($param)
     {
-        if (Env::get('app.master')) {
-            $url = "http://10.254.30.67:9092/employee/info/save";
-        } else {
-            $url = "http://10.254.30.59:8090/employee/info/save";
-        }
+        $url = "http://10.254.30.50:8086/notice/msg/send";
+        $data = [
+            'appId' => '202409170001',
+            'templateCode' => '4001',
+            'noticeType' => 'TMS',
+            'address' => 'oq98f6xbTrOGhwMt6rLa3ASAasoQ',
+            'params' => $param
+        ];
         $body = [
             "service" => "employee.info.save",
             "version" => "1.0.0",
-            "data" => json_encode($param)
+            "data" => json_encode($data)
         ];
         $rs = curl_request($url, 'POST', $body);
 

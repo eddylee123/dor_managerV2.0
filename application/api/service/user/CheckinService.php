@@ -4,6 +4,7 @@
 namespace app\api\service\user;
 
 
+use app\api\library\Kww;
 use app\api\model\config\Config;
 use app\api\model\config\SubsidyConfig;
 use app\api\model\fee\Action;
@@ -330,66 +331,104 @@ class CheckinService extends BaseService
 
         Db::startTrans();
         try {
+            $waitObj = null;
             if ($param['PERSON_TYPE'] == 'TEMP_PERSON') {
-                //是否入住
-                $exist = $this->checkinModel
+                //访客
+                $isCheck = $this->checkinModel
                     ->alias('c')
                     ->join('dor_visitor v', 'v.ID=c.PERSON_ID')
                     ->where('v.ID_CARD', $param['ID_CARD'])
                     ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
-                    ->value('c.ID');
-                if ($exist) {
-                    app_exception('员工已登记入住，请勿重复操作');
-                }
-                //写入访客信息
-                $visitData = [
-                    'USERNAME' => $param['USERNAME'],
-                    'ID_CARD' => $param['ID_CARD'],
-                    'TEL' => $param['TEL'],
-                    'SEX' => $param['SEX'],
-                    'ADDRESS' => $param['ADDRESS'],
-                    'SOURCE' => $param['SOURCE'],
-                    'CREATE_TIME' => date('Y-m-d H:i:s'),
-                ];
-                //是否存在旧记录
-                $visitInfo = $this->visitorModel
-                    ->where('ID_CARD', $param['ID_CARD'])
+                    ->field('c.ID,c.STATE')
                     ->find();
-                if (!empty($visitInfo)) {
-                    $rs1 = $visitInfo->save($visitData);
-                    if (!$rs1) {
-                        throw new Exception('访客信息操作失败');
-                    }
-                    $visitId = $visitInfo['ID'];
+                if (!empty($isCheck)) {
+                    if (in_array($isCheck['STATE'],['CHECKIN', 'WAIT_CHECKOUT']))
+                        app_exception('员工已登记入住，请勿重复操作');
+                    $waitObj = $isCheck;
                 } else {
-                    $visitId = $this->visitorModel->insertGetId($visitData);
+                    //写入访客信息
+                    $visitData = [
+                        'USERNAME' => $param['USERNAME'],
+                        'ID_CARD' => $param['ID_CARD'],
+                        'TEL' => $param['TEL'],
+                        'SEX' => $param['SEX'],
+                        'ADDRESS' => $param['ADDRESS'],
+                        'SOURCE' => $param['SOURCE'],
+                        'CREATE_TIME' => date('Y-m-d H:i:s'),
+                    ];
+                    //是否存在旧记录
+                    $visitInfo = $this->visitorModel
+                        ->where('ID_CARD', $param['ID_CARD'])
+                        ->find();
+                    if (!empty($visitInfo)) {
+                        $rs1 = $visitInfo->save($visitData);
+                        if (!$rs1) {
+                            throw new Exception('访客信息操作失败');
+                        }
+                        $visitId = $visitInfo['ID'];
+                    } else {
+                        $visitId = $this->visitorModel->insertGetId($visitData);
+                    }
+
+                    //关联ID
+                    $param['PERSON_ID'] = $visitId;
                 }
 
-                //关联ID
-                $param['PERSON_ID'] = $visitId;
             } else {
-                //是否入住
-                $exist = $this->checkinModel
+                //员工
+                $isCheck = $this->checkinModel
                     ->where('PERSON_ID', $param['PERSON_ID'])
                     ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
-                    ->value('ID');
-                if ($exist) {
-                    app_exception('员工已登记入住，请勿重复操作');
+                    ->field('ID,STATE')
+                    ->find();
+                if (!empty($isCheck)) {
+                    if (in_array($isCheck['STATE'],['CHECKIN', 'WAIT_CHECKOUT']))
+                        app_exception('员工已登记入住，请勿重复操作');
+                    $waitObj = $isCheck;
                 }
             }
-            Arr::forget($param, ['USERNAME', 'ID_CARD', 'TEL', 'SEX', 'ADDRESS', 'SOURCE']);
-            $param['ORG_ID'] = $room['ORG_ID'];
-            empty($param['CHECKIN_DATE']) && $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
-            $param['STATE'] = strtotime($param['CHECKIN_DATE']) > time() ? 'WAIT_CHECKIN' : 'CHECKIN';
 
-            $rs0 = $this->checkinModel->save($param);
-            if (!$rs0) {
-                throw new Exception('入住操作失败');
+            if (!is_null($waitObj)) {
+                //待入住
+                $data = [
+                    'ROOM_ID' => $param['ROOM_ID'],
+                    'BED_ID' => $param['BED_ID'],
+                    'ASSIGN_KEYS' => $param['ASSIGN_KEYS'],
+                    'STATE' => 'CHECKIN',
+                    'CHECKIN_REASON' => 'APPLY',
+                ];
+                //更新
+                $rs0 = $waitObj->save($data);
+                if (!$rs0) {
+                    throw new Exception('入住操作失败');
+                }
+                //发送微信通知
+                //{\"thing1\":\"朱\",\"character_string2\":\"1-101\",\"thing3\":\"李文卓\",\"phone_number4\":\"18673104270\",\"url\":\"https://www.baidu.com\"}
+                $emp = $this->getEmpCache($param['PERSON_ID']);
+                if (!$emp) {
+                    $sendPar = [
+                        'thing1' => $emp['name'],
+                        'character_string2' => $room['NAME'],
+                        'thing3' => '',
+                        'phone_number4' => $emp['contactPhone']
+                    ];
+                    Kww::sendMsg($sendPar);
+                }
+
+            } else {
+                Arr::forget($param, ['USERNAME', 'ID_CARD', 'TEL', 'SEX', 'ADDRESS', 'SOURCE']);
+                $param['ORG_ID'] = $room['ORG_ID'];
+                $param['STATE'] = 'CHECKIN';
+                empty($param['CHECKIN_DATE']) && $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
+
+                $rs0 = $this->checkinModel->save($param);
+                if (!$rs0) {
+                    throw new Exception('入住操作失败');
+                }
             }
 
-            if ($param['STATE'] == 'CHECKIN') {
-                $this->setRoomStatus($param['ROOM_ID'], $param['BED_ID'], 'checkin');
-            }
+            //更新床位
+            $this->setRoomStatus($param['ROOM_ID'], $param['BED_ID'], 'checkin');
             Db::commit();
             return $rs0;
         } catch (Exception $e) {
