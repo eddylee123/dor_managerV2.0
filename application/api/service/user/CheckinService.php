@@ -414,7 +414,6 @@ class CheckinService extends BaseService
                         'phone_number4' => $emp['phone']
                     ];
                     $rs1 = Kww::sendMsg($sendPar);
-                    var_dump($rs1);exit();
                 }
 
             } else {
