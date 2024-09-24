@@ -176,7 +176,7 @@ class CheckinService extends BaseService
             }
 
             $v['NAME'] = $emp['name'] ?? '';
-            $v['TEL'] = $emp['contactPhone'] ?? '';
+            $v['TEL'] = $emp['phone'] ?? '';
             $v['IDCARD'] = $emp['idCard'] ?? '';
             $v['DEPT_NAME'] = $emp['deptName'] ?? '';
 
@@ -274,7 +274,7 @@ class CheckinService extends BaseService
                 }
 
                 $check['NAME'] = $emp['name'] ?? '';
-                $check['TEL'] = $emp['contactPhone'] ?? '';
+                $check['TEL'] = $emp['phone'] ?? '';
                 $check['IDCARD'] = $emp['idCard'] ?? '';
                 $v['DEPT_NAME'] = $emp['deptName'] ?? '';
             } else {
@@ -664,7 +664,7 @@ class CheckinService extends BaseService
     public function getVisitor($personId)
     {
         $empStr = $this->visitorModel
-            ->field('USERNAME name,TEL contactPhone,ID_CARD idCard')
+            ->field('USERNAME name,TEL phone,ID_CARD idCard')
             ->where('ID', $personId)
             ->find();;
         return !empty($empStr) ? $empStr->toArray() : [];
@@ -716,7 +716,7 @@ class CheckinService extends BaseService
                 'PERSON_ID' => $v['PERSON_ID'],
                 'STATE' => $stateMap[$v['STATE']] ?? '',
                 'IDCARD' => $emp['idCard'] ?? '',
-                'TEL' => $emp['contactPhone'] ?? '',
+                'TEL' => $emp['phone'] ?? '',
                 'DEPT_NAME' => $emp['deptName'] ?? '',
                 'ROOM_NAME' => $roomInfo['NAME'] ?? '',
                 'ROOM_TYPE' => $roomType[$roomInfo['LINK_TYPE']] ?? '',
