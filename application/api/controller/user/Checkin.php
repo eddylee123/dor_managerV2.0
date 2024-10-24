@@ -7,6 +7,7 @@ namespace app\api\controller\user;
 use app\api\controller\BaseController;
 use app\api\service\fee\FeeService;
 use app\api\service\user\CheckinService;
+use app\api\service\user\HandleService;
 use app\api\validate\CheckinValidate;
 
 class Checkin extends BaseController
@@ -195,6 +196,16 @@ class Checkin extends BaseController
             app_exception($validate->getError());
         }
         $rs = CheckinService::instance()->applyCheckin($this->Data);
+
+        app_response(200, $rs);
+    }
+
+    public function importCheck()
+    {
+        if (empty($this->Data['file']) || empty($this->OrgId)) {
+            app_exception('请求参数不能为空');
+        }
+        $rs = HandleService::instance()->importCheck($this->OrgId, $this->Data['file']);
 
         app_response(200, $rs);
     }

@@ -18,7 +18,7 @@ class Kww
     public static function leaveExec($param)
     {
         if (Env::get('app.master')) {
-            $url = "http://10.101.40.32:9092/employee/leave/dormCheckOut";
+            $url = "http://10.237.0.12:9092/employee/leave/dormCheckOut";
         } else {
             $url = "http://10.254.30.59:8090/employee/leave/dormCheckOut";
         }
