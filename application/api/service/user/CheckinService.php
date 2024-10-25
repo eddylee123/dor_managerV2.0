@@ -37,7 +37,7 @@ class CheckinService extends BaseService
     {
 
         $this->redis = alone_redis();
-        $this->redis->select(1);
+        $this->redis->select(0);
 
         $this->checkinModel = new CheckinRecord();
         $this->placeModel = new Place();
