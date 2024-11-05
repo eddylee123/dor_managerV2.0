@@ -64,6 +64,7 @@ class RoomService extends BaseService
             ->alias('a')
             ->join('dor_place_relation b', "a.ID=b.B_ID")
             ->where('a.TYPE', 'BED')
+            ->where('a.LINK_TYPE','<>', 'MISC')
             ->whereIn('b.A_ID', $roomIds)
             ->field('b.A_ID,a.ID BED_ID,a.NO,a.NAME,a.LINK_TYPE,a.STATUS')
             ->select();

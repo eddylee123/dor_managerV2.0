@@ -518,22 +518,23 @@ class Server
             }
             if (strlen($outRoomC) == 4) {
                 $attr1 = substr($outRoomC, 0 ,1);
-                $house1 = $arr[$attr1] ?? 'C';
-                $room1 = substr($outRoomC, 1);
+                $house0 = $arr[$attr1] ?? 'C';
+                $room0 = substr($outRoomC, 1);
             } else {
-                $house1 = 'C';
-                $room1 = $outRoomC;
+                $house0 = 'C';
+                $room0 = $outRoomC;
             }
 
-            $roomId = $this->placeModel->where('NO',"$house1-$room1")->value('ID');
-            $bedId0 = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
-            $bedId = $this->placeModel->where('NO',"$house1-$room1-$bed")->value('ID');
-            if (empty($roomId) || empty($bedId0) || empty($bedId)) {
+            $bedId0 = $this->placeModel->where('NO',"$house0-$room0-$bed")->value('ID');
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId) || empty($bedId0)) {
                 continue;
             }
             $check = $this->checkinModel
                 ->where('PERSON_ID',$emp)
                 ->where('STATE','CHECKIN')
+                ->where('UPDATE_TIME','<', '2024-10-18')
                 ->field('ID,ROOM_ID,BED_ID')
                 ->order('id','desc')
                 ->find();
@@ -619,52 +620,6 @@ class Server
     }
 
     /**
-     * 更新房间状态
-     * DateTime: 2024-07-28 16:05
-     */
-    public function initRoom()
-    {
-        Db::startTrans();
-        try {
-            $bedList = $this->placeModel
-                ->alias('a')
-                ->join('dor_place_relation b', "a.ID=b.B_ID")
-                ->where('a.TYPE', 'BED')
-                ->field('b.A_ID,a.ID BED_ID,a.NO,a.STATUS')
-                ->select();
-            $bedList = collection($bedList)->toArray();
-            $bedArr = $bedCnt = $bedInfo = [];
-            foreach ($bedList as $val) {
-                $bedArr[$val['A_ID']][] = $val;
-            }
-
-            foreach ($bedArr as $roomId => $v) {
-                $used = array_filter($v, function ($item) {
-                    return $item['STATUS'] == 'USED';
-                });
-
-                $bedCnt = [
-                    'ALL' => count($v),
-                    'NUM' => count($used),
-                ];
-                $subNull = count($v) - count($used);
-                if ($subNull != count($v)) {
-                    $status = $subNull == 0 ? 'FULL' : 'VACANT';
-                    $rs = $this->placeModel->where('ID', $roomId)->update(['STATUS' => $status]);
-                    if ($rs === false) {
-                        throw new Exception();
-                    }
-                }
-            }
-            Db::commit();
-        } catch (Exception $e) {
-            echo $e->getMessage().PHP_EOL;
-            Db::rollback();
-        }
-        echo 'success';
-    }
-
-    /**
      * 床位入住状态更新
      * DateTime: 2024-10-17 15:19
      */
@@ -677,6 +632,7 @@ class Server
                 ->alias('a')
                 ->join('dor_place_relation b', "a.ID=b.B_ID")
                 ->where('a.TYPE', 'BED')
+                ->where('a.LINK_TYPE','<>', 'MISC')
                 ->field('b.A_ID ROOM_ID,a.ID BED_ID,a.NO,a.STATUS')
                 ->select();
             $bedList = collection($bedList)->toArray();
@@ -732,6 +688,53 @@ class Server
             Db::rollback();
         }
         echo 'success';exit();
+    }
+
+    /**
+     * 更新房间状态
+     * DateTime: 2024-07-28 16:05
+     */
+    public function initRoom()
+    {
+        Db::startTrans();
+        try {
+            $bedList = $this->placeModel
+                ->alias('a')
+                ->join('dor_place_relation b', "a.ID=b.B_ID")
+                ->where('a.TYPE', 'BED')
+                ->where('a.LINK_TYPE','<>', 'MISC')
+                ->field('b.A_ID,a.ID BED_ID,a.NO,a.STATUS')
+                ->select();
+            $bedList = collection($bedList)->toArray();
+            $bedArr = $bedCnt = $bedInfo = [];
+            foreach ($bedList as $val) {
+                $bedArr[$val['A_ID']][] = $val;
+            }
+
+            foreach ($bedArr as $roomId => $v) {
+                $used = array_filter($v, function ($item) {
+                    return $item['STATUS'] == 'USED';
+                });
+
+                $bedCnt = [
+                    'ALL' => count($v),
+                    'NUM' => count($used),
+                ];
+                $subNull = count($v) - count($used);
+                if ($subNull != count($v)) {
+                    $status = $subNull == 0 ? 'FULL' : 'VACANT';
+                    $rs = $this->placeModel->where('ID', $roomId)->update(['STATUS' => $status]);
+                    if ($rs === false) {
+                        throw new Exception();
+                    }
+                }
+            }
+            Db::commit();
+        } catch (Exception $e) {
+            echo $e->getMessage().PHP_EOL;
+            Db::rollback();
+        }
+        echo 'success';
     }
 
     /**
@@ -874,13 +877,13 @@ class Server
      */
     public function upEmp()
     {
-        $index = Request::instance()->param('index', 1);
+        $index = Request::instance()->param('index', 0);
         $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
         $roomT = array_flip($roomT);
         $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
         $personT = array_flip($personT);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\E.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\D.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');

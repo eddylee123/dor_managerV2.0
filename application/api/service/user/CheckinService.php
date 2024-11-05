@@ -612,6 +612,7 @@ class CheckinService extends BaseService
             ->join('dor_place_relation b', "a.ID=b.B_ID")
             ->where('a.TYPE', 'BED')
             ->where('b.A_ID', $roomId)
+            ->where('a.LINK_TYPE','<>', 'MISC')
             ->column('LINK_TYPE,STATUS', 'a.ID');
         $bedLink = $this->placeModel->where('ID',$bedId)->value('LINK_TYPE');
         //多人床位处理
