@@ -68,12 +68,13 @@ class ElectricService extends BaseService
             ->alias('a')
             ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
             ->where('a.E_TYPE', 'ROOM')
-            ->where('a.E_ID', $check['ID'])
-            ->value('fp.BEGIN_TIME');
+            ->where('a.E_ID', $check['ROOM_ID'])
+            ->order('a.ID', 'DESC')
+            ->value('fp.END_TIME');
         if (!empty($roomStart)) {
             $startTimeStr = date('Y-m-d', strtotime("+1 day",strtotime($roomStart)));
         } else {
-            $startTimeStr = date('Y-m-01');
+            $startTimeStr = '';
         }
         $endTimeStr = date('Y-m-d 23:59:59');
         try {
@@ -95,7 +96,8 @@ class ElectricService extends BaseService
                 ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
                 ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
                 ->whereIn('a.E_ID', $checkGIds)
-                ->column('fp.END_TIME', 'a.E_ID');
+                ->group('a.E_ID')
+                ->column('MAX(fp.END_TIME)', 'a.E_ID');
             //补贴配置
             $subsidyConf = $this->subsidyModel
                 ->where('ORG_ID', $orgId)
@@ -127,7 +129,9 @@ class ElectricService extends BaseService
                 if (in_array($roomInfo['LINK_TYPE'], Sys::RoomFeeCal)) {
                     foreach ($item as &$it) {
                         if (!empty($period[$it['ID']])) {
-                            $pointTimeStr = date('Y-m-d', strtotime("+1 day",strtotime($period[$it['ID']])));
+                            $pointTimeStr = date('Y-m-d', strtotime("+1 day", strtotime($period[$it['ID']])));
+                        }elseif (!empty($startTimeStr)) {
+                            $pointTimeStr = $startTimeStr;
                         } else {
                             $pointTimeStr = $it['CHECKIN_DATE'];
                         }
@@ -290,7 +294,8 @@ class ElectricService extends BaseService
                 ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
                 ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
                 ->whereIn('a.E_ID', $checkIds)
-                ->column('fp.END_TIME', 'a.E_ID');
+                ->group('a.E_ID')
+                ->column('MAX(fp.END_TIME)', 'a.E_ID');
             //房间属性
             $room = $this->placeModel
                 ->whereIn('ID', $roomIds)

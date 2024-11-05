@@ -843,6 +843,7 @@ class CheckinService extends BaseService
                 app_exception('房间电费低于记录值');
             }
             $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
+
             //房间电费记录新增
             ElectricService::instance()->eleHandle($room->toArray(), $electric);
             $rs0 = ElectricService::instance()->feeHandle($feeArr);
