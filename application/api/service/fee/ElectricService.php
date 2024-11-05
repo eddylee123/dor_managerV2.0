@@ -53,10 +53,11 @@ class ElectricService extends BaseService
      * @param string $orgId
      * @param int $checkId
      * @param int $roomEle
-     * @return array
-     * DateTime: 2024-06-25 9:48
+     * @param string $endTimeStr
+     * @return array|array[]
+     * DateTime: 2024-11-05 22:19
      */
-    public function calPerson(string $orgId,int $checkId, int $roomEle=0)
+    public function calPerson(string $orgId,int $checkId, int $roomEle=0, $endTimeStr='')
     {
         //入住记录
         $check = $this->checkinModel
@@ -76,7 +77,7 @@ class ElectricService extends BaseService
         } else {
             $startTimeStr = '';
         }
-        $endTimeStr = date('Y-m-d 23:59:59');
+        empty($endTimeStr) && $endTimeStr = date('Y-m-d 23:59:59');
         try {
             $feeArr = [];
             //房间属性

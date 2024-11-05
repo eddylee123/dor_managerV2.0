@@ -791,6 +791,7 @@ class CheckinService extends BaseService
      */
     public function changeOut(string $orgId,array $param)
     {
+        $endTimeStr = $param['ENDTIME'] ?? date('Y-m-d 23:59:59');
         $checkin = $this->checkinModel->find($param['CHECK_ID']);
         if (empty($checkin)) {
             app_exception('系统数据异常');
@@ -842,7 +843,7 @@ class CheckinService extends BaseService
             if ($eleRange < 0) {
                 app_exception('房间电费低于记录值');
             }
-            $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
+            $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange, $endTimeStr);
 
             //房间电费记录新增
             ElectricService::instance()->eleHandle($room->toArray(), $electric);
@@ -858,7 +859,7 @@ class CheckinService extends BaseService
                 'BED_ID' => $param['BED_ID'],
                 'PERSON_ID' => $checkin['PERSON_ID'],
                 'PERSON_TYPE' => $checkin['PERSON_TYPE'],
-                'CHECKIN_DATE' => date('Y-m-d', strtotime("+1 day")),
+                'CHECKIN_DATE' => date('Y-m-d', strtotime("+1 day",strtotime($endTimeStr))),
                 'ASSIGN_KEYS' => $checkin['ASSIGN_KEYS'],
                 'RETURN_KEYS' => $checkin['RETURN_KEYS'],
                 'ORG_ID' => $checkin['ORG_ID'],
@@ -872,7 +873,7 @@ class CheckinService extends BaseService
             //退宿
             $checkout = [
                 'STATE' =>  'CHECKOUT',
-                'CHECKOUT_DATE' =>  $dt,
+                'CHECKOUT_DATE' =>  $endTimeStr,
                 'CHECKOUT_REASON' =>  '换宿',
             ];
             $rs2 = $checkin->save($checkout);
