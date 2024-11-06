@@ -533,6 +533,7 @@ class CheckinService extends BaseService
 
     public function preCheckout(string $orgId, array $param)
     {
+        $endTimeStr = $param['CHECKOUT_DATE'] ?? date('Y-m-d 23:59:59');
         $checkin = $this->checkinModel->find($param['ID']);
         if (empty($checkin)) {
             app_exception('系统数据异常');
@@ -553,7 +554,7 @@ class CheckinService extends BaseService
         if ($eleRange < 0) {
             app_exception('房间电费低于记录值');
         }
-        $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange);
+        $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange, $endTimeStr);
         if (empty($feeArr)) {
             app_exception('电费数据异常');
         }
@@ -563,7 +564,6 @@ class CheckinService extends BaseService
         });
         $feeData = reset($feeData);
         //员工已产生电费
-        $startTimeStr = date('Y-m-01');
         $feeLog = $this->actionModel
             ->alias('a')
             ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
