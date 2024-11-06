@@ -35,7 +35,7 @@ class FeeService extends BaseService
     public function __construct()
     {
         $this->redis = alone_redis();
-        $this->redis->select(1);
+        $this->redis->select(0);
 
         $this->actionModel = new Action();
         $this->feePeriodModel = new FeePeriod();
