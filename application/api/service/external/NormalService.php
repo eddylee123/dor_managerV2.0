@@ -31,11 +31,14 @@ class NormalService extends BaseService
 
     public function toCheckin(array $param)
     {
+        //申请判断
+        $this->check($param['empNo']);
 
         $data = [
             'PERSON_ID' => $param['empNo'],
             'CHECKIN_DATE' => $param['beginTime'],
-            'CHECKOUT_DATE' => date('Y-m-d 23:59:59', strtotime($param['endTime'])),
+            'CHECKOUT_DATE' => !empty($param['endTime']) ?
+                date('Y-m-d 23:59:59', strtotime($param['endTime'])) : null,
             'PERSON_TYPE' => 'BASE_PERSON',
             'STATE' => 'WAIT_CHECKIN',
             'ORG_ID' => $param['orgId'],

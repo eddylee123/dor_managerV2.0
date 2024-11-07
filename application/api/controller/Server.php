@@ -294,12 +294,12 @@ class Server
     public function checkout()
     {
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\退宿.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\11月新进及退宿.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
         }
-        $currentSheet = $PHPExcel->getSheet(5);  //读取文件中的第一个工作表
+        $currentSheet = $PHPExcel->getSheet(1);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
         $time = date('Y-m-d H:i:s');
@@ -743,9 +743,9 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 3);
+        $index = Request::instance()->param('index', 4);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\房间初始化电量.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\房间初始化电量.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -789,9 +789,9 @@ class Server
      */
     public function upEmpElePre()
     {
-        $index = Request::instance()->param('index', 4);
+        $index = Request::instance()->param('index', 5);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\个人电费记录.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\个人电费记录.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -883,7 +883,7 @@ class Server
         $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
         $personT = array_flip($personT);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\D.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\11月新进及退宿.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
