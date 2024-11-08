@@ -131,7 +131,8 @@ class ElectricService extends BaseService
                     foreach ($item as &$it) {
                         if (!empty($period[$it['ID']])) {
                             $pointTimeStr = date('Y-m-d', strtotime("+1 day", strtotime($period[$it['ID']])));
-                        }elseif (!empty($startTimeStr)) {
+                        }elseif (!empty($startTimeStr) &&
+                            strtotime($startTimeStr) > strtotime($it['CHECKIN_DATE'])) {
                             $pointTimeStr = $startTimeStr;
                         } else {
                             $pointTimeStr = $it['CHECKIN_DATE'];
