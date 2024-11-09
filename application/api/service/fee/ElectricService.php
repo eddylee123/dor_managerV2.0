@@ -258,12 +258,14 @@ class ElectricService extends BaseService
 
             return $feeArr;
         } catch (Exception $e) {
+
             return [[
                 'check_id' => $check['ID'],
                 'person_id' => $check['PERSON_ID'],
                 'person_type' => $check['PERSON_TYPE'],
                 'day' => get_day($startTimeStr, $endTimeStr),
-                'begin_time' => $startTimeStr,
+                'begin_time' => strtotime($startTimeStr) > strtotime($check['CHECKIN_DATE']) ?
+                    $startTimeStr : $check['CHECKIN_DATE'],
                 'end_time' => $endTimeStr,
                 'electric' => 0,
                 'subsidy' => 0,
