@@ -135,9 +135,14 @@ class FeeService extends BaseService
 
             //处理房间床位状态
             CheckinService::instance()->setRoomStatus($checkin['ROOM_ID'], $checkin['BED_ID'],'checkout');
-            //住宿节点通知
-            if (!is_numeric($checkin['PERSON_ID'])) {
-                $rsL = Kww::leaveExec(['empNo'=>$checkin['PERSON_ID']]);
+            //退宿钉钉通知
+            if (!empty($checkin['FLOW_ID'])) {
+                $dingData = [
+                    'flowId' => $checkin['FLOW_ID'],
+                    'auditResult' => 'AGREE',
+                    'auditOpinion' => '同意',
+                ];
+                $rsL = Kww::dingPush($dingData);
             }
 
             return true;

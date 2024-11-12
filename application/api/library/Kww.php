@@ -8,9 +8,12 @@ use think\Env;
 
 class Kww
 {
-
+    public static function header(string $token)
+    {
+        return ["Tokenid: $token"];
+    }
     /**
-     * 退宿通知
+     * 退宿通知【弃用】
      * @param $param
      * @return array|mixed
      * DateTime: 2024-08-14 9:17
@@ -62,6 +65,28 @@ class Kww
         return $data;
     }
 
+    public static function dingPush(array $param, string $token)
+    {
+        $header = self::header($token);
+        if (Env::get('app.master')) {
+            $url = "http://10.249.0.11:8090/w/dispatch";
+        } else {
+            $url = "http://220.168.154.86:18801/api/w/dispatch";
+        }
+        $body = [
+            "service" => "ding.talk.flow.execute.task",
+            "version" => "1.0.0",
+            "data" => $param
+        ];
 
+        $rs = curl_request($url, 'POST', $body, $header);
+
+        $data = [];
+        if ($rs) {
+            $data = json_decode($rs, true);
+        }
+
+        return $data;
+    }
 
 }

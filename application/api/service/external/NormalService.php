@@ -53,6 +53,28 @@ class NormalService extends BaseService
         return true;
     }
 
+    public function toCheckout(array $param)
+    {
+        $check = $this->checkinModel
+            ->where('PERSON_ID',$param['EMP_NO'])
+            ->where('STATE','CHECKIN')
+            ->find();
+        if (empty($check)) {
+            app_exception('入住信息异常');
+        }
+        $data = [
+            'STATE' => 'WAIT_CHECKOUT',
+            'FLOW_ID' => $param['FLOW_ID'],
+        ];
+        $rs = $check->save($data);
+
+        if ($rs === false) {
+            app_exception('退宿申请失败');
+        }
+
+        return true;
+    }
+
     public function check(string $empNo)
     {
         $infoR = $this->checkinModel

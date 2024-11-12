@@ -48,6 +48,21 @@ class Normal extends BaseController
     }
 
     /**
+     * 退宿申请
+     * DateTime: 2024-11-12 17:05
+     */
+    public function toCheckout()
+    {
+        $param = $this->Data;
+        if (empty($param['EMP_NO']) || empty($param['FLOW_ID'])) {
+            app_exception('参数不能为空');
+        }
+
+        $rs = NormalService::instance()->toCheckout($param);
+        app_response(200, $rs);
+    }
+
+    /**
      * 提交数据核验
      * @return bool
      * DateTime: 2024-09-12 17:12
