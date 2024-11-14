@@ -187,19 +187,6 @@ class Checkin extends BaseController
         app_response(200, $rs);
     }
 
-    public function applyCheckin()
-    {
-        $validate = new CheckinValidate();
-        //新增
-        $result = $validate->scene('apply')->check($this->Data);
-        if (!$result) {
-            app_exception($validate->getError());
-        }
-        $rs = CheckinService::instance()->applyCheckin($this->Data);
-
-        app_response(200, $rs);
-    }
-
     public function importCheck()
     {
         if (empty($this->Data['file']) || empty($this->OrgId)) {
