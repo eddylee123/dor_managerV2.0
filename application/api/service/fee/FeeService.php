@@ -139,6 +139,8 @@ class FeeService extends BaseService
             if (!empty($checkin['FLOW_ID'])) {
                 $dingData = [
                     'flowId' => $checkin['FLOW_ID'],
+                    'authId' => 'DT00241112143412180002',
+                    'auditUserNo' => $checkin['PERSON_ID'],
                     'auditResult' => 'AGREE',
                     'auditOpinion' => '同意',
                 ];

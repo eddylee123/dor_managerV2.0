@@ -69,7 +69,7 @@ class Kww
     {
         $header = self::header($token);
         if (Env::get('app.master')) {
-            $url = "http://10.249.0.11:8090/w/dispatch";
+            $url = "http://10.249.0.11:8090/api/noauth/dispatch";
         } else {
             $url = "http://220.168.154.86:18801/api/w/dispatch";
         }
