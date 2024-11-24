@@ -803,6 +803,7 @@ class CheckinService extends BaseService
         if (in_array($roomLink, Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
             app_exception('用电度数不能为空');
         }
+        $roomOld = $this->placeModel->find($param['ROOM_ID']);
         $room = $this->placeModel->find($param['ROOM_ID']);
         if (!$room) {
             app_exception('房间信息不存在');
@@ -843,7 +844,7 @@ class CheckinService extends BaseService
             $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange, $endTimeStr);
 
             //房间电费记录新增
-            ElectricService::instance()->eleHandle($room->toArray(), $electric);
+            ElectricService::instance()->eleHandle($roomOld->toArray(), $electric);
             $rs0 = ElectricService::instance()->feeHandle($feeArr);
             if ($rs0['msg'] != 'success') {
                 app_exception('操作失败，请咨询管理员');
