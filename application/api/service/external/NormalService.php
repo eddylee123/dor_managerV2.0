@@ -4,19 +4,16 @@
 namespace app\api\service\external;
 
 
-use app\api\model\record\CheckinApply;
 use app\api\model\record\CheckinRecord;
 use app\api\service\BaseService;
 
 class NormalService extends BaseService
 {
     protected $checkinModel;
-    protected $applyModel;
 
     public function __construct()
     {
         $this->checkinModel = new CheckinRecord();
-        $this->applyModel = new CheckinApply();
     }
 
     public function isCheckin(string $empNo)
