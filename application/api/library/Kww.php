@@ -65,9 +65,8 @@ class Kww
         return $data;
     }
 
-    public static function dingPush(array $param, string $token)
+    public static function dingPush(array $param)
     {
-        $header = self::header($token);
         if (Env::get('app.master')) {
             $url = "http://10.249.0.11:8090/api/noauth/dispatch";
         } else {
@@ -79,7 +78,7 @@ class Kww
             "data" => $param
         ];
 
-        $rs = curl_request($url, 'POST', $body, $header);
+        $rs = curl_request($url, 'POST', $body);
 
         $data = [];
         if ($rs) {
