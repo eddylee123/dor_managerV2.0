@@ -53,7 +53,7 @@ class NormalService extends BaseService
     public function toCheckout(array $param)
     {
         $check = $this->checkinModel
-            ->where('PERSON_ID',$param['EMP_NO'])
+            ->where('PERSON_ID',$param['empNo'])
             ->where('STATE','CHECKIN')
             ->find();
         if (empty($check)) {
@@ -61,7 +61,7 @@ class NormalService extends BaseService
         }
         $data = [
             'STATE' => 'WAIT_CHECKOUT',
-            'FLOW_ID' => $param['FLOW_ID'],
+            'FLOW_ID' => $param['flowId'],
         ];
         $rs = $check->save($data);
 

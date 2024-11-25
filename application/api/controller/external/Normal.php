@@ -54,7 +54,7 @@ class Normal extends BaseController
     public function toCheckout()
     {
         $param = $this->Data;
-        if (empty($param['EMP_NO']) || empty($param['FLOW_ID'])) {
+        if (empty($param['empNo']) || empty($param['flowId'])) {
             app_exception('参数不能为空');
         }
 
