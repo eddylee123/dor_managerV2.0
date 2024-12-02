@@ -291,14 +291,22 @@ class FeeService extends BaseService
 
         $errArr = $calArr = [];
         for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
-            $index = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
-            $house = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
-            $room = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-            $end = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
-            $number = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
-            $all++;
+            $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
+            $number = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
 
-            !empty($end) && $end = format_time($end);
+            if (empty($number)) continue;
+
+            if (strlen($roomC) == 4) {
+                $attr = substr($roomC, 0 ,1);
+                $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+                $house = $arr[$attr] ?? 'C';
+                $room = substr($roomC, 1);
+            } else {
+                $house = 'C';
+                $room = $roomC;
+            }
+            //todo:导入11月电费暂定
+            $end = date('Y-11-28 23:59:59');
 
             $roomId = $this->placeModel
                 ->where('NAME', $room)
@@ -307,7 +315,7 @@ class FeeService extends BaseService
                 ->value('ID');
             if (!$roomId) {
                 $err_msg = '房间信息不存在';
-                $errArr[] = compact('index', 'house', 'room', 'end', 'number','err_msg');
+                $errArr[] = compact('roomC', 'number','err_msg');
                 $error++;
                 continue;
             }
@@ -321,7 +329,7 @@ class FeeService extends BaseService
                 ->value('ID');
             if (!empty($exist)) {
                 $err_msg = '重复导入';
-                $errArr[] = compact('index', 'house', 'room', 'end', 'number','err_msg');
+                $errArr[] = compact('roomC', 'number','err_msg');
                 $error++;
                 continue;
             }
@@ -407,7 +415,7 @@ class FeeService extends BaseService
             } catch (Exception $e) {
                 Db::rollback();
                 $err_msg = $e->getMessage();
-                $errArr[] = compact('index', 'house', 'room', 'end', 'number','err_msg');
+                $errArr[] = compact('roomC', 'number','err_msg');
                 $error++;
                 continue;
             }
@@ -422,7 +430,7 @@ class FeeService extends BaseService
         //导出失败记录
         $errData = [];
         if (!empty($errArr)) {
-            $header = ['序号','楼栋号','房间号','抄表日期','本次度数','失败原因'];
+            $header = ['宿舍号','本月度数','失败原因'];
             $errData = CommonService::instance()->putExcel($header, $errArr, '导入失败记录');
         }
 
