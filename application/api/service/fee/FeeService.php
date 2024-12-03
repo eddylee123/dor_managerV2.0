@@ -293,7 +293,7 @@ class FeeService extends BaseService
         for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
             $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
             $number = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-
+            $all++;
             if (empty($number)) continue;
 
             if (strlen($roomC) == 4) {
@@ -305,14 +305,13 @@ class FeeService extends BaseService
                 $house = 'C';
                 $room = $roomC;
             }
+            $roomStr = "$house-$room";
             //todo:导入11月电费暂定
             $end = date('Y-11-28 23:59:59');
-
             $roomId = $this->placeModel
-                ->where('NAME', $room)
-                ->where('HOUSE_TYPE', $house)
-                ->where('TYPE', "ROOM")
+                ->where('NO', $roomStr)
                 ->value('ID');
+
             if (!$roomId) {
                 $err_msg = '房间信息不存在';
                 $errArr[] = compact('roomC', 'number','err_msg');
@@ -323,7 +322,7 @@ class FeeService extends BaseService
             //去重
             $exist = $this->feePeriodModel
                 ->where([
-                    'NAME' => $room,
+                    'NAME' => $roomStr,
                     'END_TIME' => $end
                 ])
                 ->value('ID');
@@ -340,13 +339,15 @@ class FeeService extends BaseService
                 ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
                 ->where('a.E_TYPE', 'ROOM')
                 ->where('a.E_ID', $roomId)
-                ->order('a.ID', 'desc')
-                ->value('a.ID,fp.END_TIME,fl.RECORD_DATA');
+                ->order('fl.RECORD_DATA', 'desc')
+                ->field('a.ID,fp.END_TIME,fl.RECORD_DATA')
+                ->find();
+//            var_dump($roomPre);exit();
             //周期电量差
             if (!empty($roomPre['RECORD_DATA'])) {
                 $eleRange = bcsub($number, bcdiv($roomPre['RECORD_DATA'], 100, 2), 2);
                 if ($eleRange < 0) {
-                    app_exception($room.'电费低于记录值');
+                    app_exception($roomC.'电费低于记录值');
                 }
             } else {
                 $eleRange = $number;
@@ -358,15 +359,16 @@ class FeeService extends BaseService
                 $roomStart = date('Y-m-01');
             }
             //写入数据
+
             $day = get_day($roomStart, $end);
-            if ($day <= 0) {
-                app_exception($room.'抄表日期异常');
+            if ($day < 0) {
+                app_exception($roomC.'抄表日期异常');
             }
             $time = date('Y-m-d H:i:s');
             Db::startTrans();
             try {
                 $period = [
-                    'NAME' => $room,
+                    'NAME' => $roomStr,
                     'BEGIN_TIME' => $roomStart,
                     'END_TIME' => $end,
                     'DAYS' => $day,
@@ -381,7 +383,7 @@ class FeeService extends BaseService
                 $action = [
                     'E_ID' => $roomId,
                     'E_TYPE' => 'ROOM', //员工
-                    'NAME' => $room,
+                    'NAME' => $roomStr,
                     'FEE_PERIOD_ID' => $periodId,
                     'CREATE_TIME' => $time,
                 ];
