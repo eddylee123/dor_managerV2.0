@@ -7,6 +7,7 @@ namespace app\api\service\server;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
+use app\api\model\view\LedgerRoom;
 use app\api\service\BaseService;
 use app\api\service\fee\ElectricService;
 use app\api\service\user\CheckinService;
@@ -16,44 +17,33 @@ class TaskService extends BaseService
     protected $actionModel;
     protected $feePeriodModel;
     protected $feeLedgerModel;
+    protected $ledgerRoomModel;
 
     public function __construct()
     {
         $this->actionModel = new Action();
         $this->feePeriodModel = new FeePeriod();
         $this->feeLedgerModel = new FeeLedger();
+        $this->ledgerRoomModel = new LedgerRoom();
     }
 
     public function autoCal(string $orgId)
     {
-        $startTimeStr = date("Y-m-01");
-        $endTimeStr = date("Y-m-d 23:59:59");
-        $list = $this->actionModel
-            ->alias('a')
-            ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
-            ->where('a.E_TYPE', 'ROOM')
-            ->where('fl.BUSI_TYPE', 'ELECTRIC_NUM')
-//            ->where('END_TIME', '>=', $startTimeStr)
-//            ->where('END_TIME', '<=', $endTimeStr)
+        $list = $this->ledgerRoomModel
             ->where('DAYS', '>', 0)
-            ->where('a.STATUS','<>', 'CAL_YES')
-//            ->where('a.NAME','C-602')
-            ->field('a.ID,a.E_ID,fp.BEGIN_TIME,fp.END_TIME,fl.RECORD_DATA')
+            ->where('STATUS','<>', 'CAL_YES')
+            ->field('ID,E_ID,BEGIN_TIME,END_TIME,RECORD_DATA')
             ->select();
         $list = collection($list)->toArray();
 
         $calArr = $upIds = [];
-        $ckService = new CheckinService();
         foreach ($list as $val) {
             $record = bcdiv($val['RECORD_DATA'], 100);
-            $eleRange = $ckService->getRoomPre($val['E_ID'], $record, true);
-            if ($eleRange <= 0) continue;
             $calArr[] = [
                 'ROOM_ID' => $val['E_ID'],
                 'BEGIN_TIME' => $val['BEGIN_TIME'],
                 'END_TIME' => date('Y-m-d 23:59:59', strtotime($val['END_TIME'])),
-                'RECORD_DATA' => $eleRange,
+                'RECORD_DATA' => $record,
             ];
             array_push($upIds, $val['ID']);
         }

@@ -92,33 +92,17 @@ class ElectricService extends BaseService
             $checkGroup = array_group_by($checkRoom, 'ROOM_ID');
             //员工周期记录
             $checkGIds = array_column($checkRoom, 'ID');
-            $period = $this->actionModel
-                ->alias('a')
-                ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-                ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
-                ->whereIn('a.E_ID', $checkGIds)
-                ->group('a.E_ID')
-                ->column('MAX(fp.END_TIME)', 'a.E_ID');
+            $period = $this->ledgerCheckinModel
+                ->whereIn('E_ID', $checkGIds)
+                ->group('E_ID')
+                ->column('MAX(END_TIME)', 'E_ID');
             //补贴配置
             $subsidyConf = $this->subsidyModel
                 ->where('ORG_ID', $orgId)
                 ->where('SUBSIDY_TYPE', 'ELECTRIC')
                 ->column('PERSON_LEVEL,QUANTITY,BEGIN_TIME,END_TIME', 'ID');
             $subsidyGroup = array_group_by($subsidyConf, 'PERSON_LEVEL');
-            //房间已产生电费
-//            $roomFee = $this->actionModel
-//                ->alias('a')
-//                ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-//                ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
-//                ->join('dor_checkin_record cr', 'cr.ID=a.E_ID')
-//                ->where('a.E_TYPE', 'EMPLOYEE')
-//                ->where('fl.BUSI_TYPE', 'ELECTRIC_FEE')
-//                ->where('cr.STATE', 'CHECKOUT')
-//                ->where('cr.ROOM_ID', $check['ROOM_ID'])
-//                ->where('BEGIN_TIME', '>=', $startTimeStr)
-//                ->where('END_TIME', '<=', $endTimeStr)
-//                ->sum('fl.RECORD_DATA');
-//            $roomFee = $roomFee > 0 ? bcdiv($roomFee, 100, 2) : 0;
+
             //电费配置
             $eleConfig = $this->configModel->getConf($orgId, 'ELECTRIC_CONFIG');
 
@@ -293,13 +277,10 @@ class ElectricService extends BaseService
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             //员工周期记录
             $checkIds = array_column($check, 'ID');
-            $period = $this->actionModel
-                ->alias('a')
-                ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-                ->whereIn('a.E_TYPE', ['EMPLOYEE','VISITOR'])
-                ->whereIn('a.E_ID', $checkIds)
-                ->group('a.E_ID')
-                ->column('MAX(fp.END_TIME)', 'a.E_ID');
+            $period = $this->ledgerCheckinModel
+                ->whereIn('E_ID', $checkIds)
+                ->group('E_ID')
+                ->column('MAX(END_TIME)', 'E_ID');
             //房间属性
             $room = $this->placeModel
                 ->whereIn('ID', $roomIds)
@@ -319,20 +300,6 @@ class ElectricService extends BaseService
                 //房间信息
                 $roomInfo = $room[$item['ROOM_ID']] ?? [];
                 if (empty($roomInfo)) continue;
-                //房间已产生电费
-//                $roomFee = $this->actionModel
-//                    ->alias('a')
-//                    ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-//                    ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
-//                    ->join('dor_checkin_record cr', 'cr.ID=a.E_ID')
-//                    ->where('a.E_TYPE', 'EMPLOYEE')
-//                    ->where('fl.BUSI_TYPE', 'ELECTRIC_FEE')
-//                    ->where('cr.STATE', 'CHECKOUT')
-//                    ->where('cr.ROOM_ID', $item['ROOM_ID'])
-//                    ->where('BEGIN_TIME', '>=', $item['BEGIN_TIME'])
-//                    ->where('END_TIME', '<=', $item['END_TIME'])
-//                    ->sum('fl.RECORD_DATA');
-//                $roomFee > 0 && $roomFee = bcdiv($roomFee, 100, 2);
 
                 if (in_array($roomInfo['LINK_TYPE'], ['1', '2', '3', '5', '6', '15'])) {
                     //房间入住记录
@@ -341,7 +308,11 @@ class ElectricService extends BaseService
 
                     foreach ($roomCheck as &$it1) {
                         if (!empty($period[$it1['ID']])) {
-                            $pointStr = date('Y-m-d', strtotime("+1 day",strtotime($period[$it1['ID']])));
+                            if (strtotime($period[$it1['ID']]) > strtotime($it1['CHECKIN_DATE'])) {
+                                $pointStr = date('Y-m-d', strtotime("+1 day",strtotime($period[$it1['ID']])));
+                            } else {
+                                $pointStr = $it1['CHECKIN_DATE'];
+                            }
                         } else {
                             $pointStr = $it1['CHECKIN_DATE'];
                         }
@@ -433,7 +404,7 @@ class ElectricService extends BaseService
                         ];
                     }
                 }
-            }
+            }var_dump($feeArr);exit();
             return $this->feeHandle($feeArr);
         } catch (Exception $e) {
             app_exception($e->getMessage());
@@ -446,7 +417,7 @@ class ElectricService extends BaseService
         Db::startTrans();
         try {
             foreach ($feeArr as $fee) {
-                $ledger = $period = $action = [];
+                $ledger = [];
                 $time = date('Y-m-d H:i:s');
 
                 //周期是否已存在

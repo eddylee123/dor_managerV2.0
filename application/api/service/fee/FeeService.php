@@ -349,8 +349,6 @@ class FeeService extends BaseService
                 if ($eleRange < 0) {
                     app_exception($roomC.'电费低于记录值');
                 }
-            } else {
-                $eleRange = $number;
             }
 
             if (!empty($roomPre['END_TIME'])) {
@@ -397,7 +395,7 @@ class FeeService extends BaseService
                     'E_TYPE' => $action['E_TYPE'],
                     'BUSI_TYPE' => 'ELECTRIC_NUM',
                     'ACTION_ID' => $actionId,
-                    'RECORD_DATA' => bcmul($eleRange, 100),
+                    'RECORD_DATA' => bcmul($number, 100),
                     'CREATE_TIME' => $time,
                 ];
 
