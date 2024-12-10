@@ -49,12 +49,17 @@ class TaskService extends BaseService
                 'END_TIME' => date('Y-m-d 23:59:59', strtotime($val['END_TIME'])),
                 'RECORD_DATA' => $records,
             ];
-            array_push($upIds, $val['ID']);
+            $upIds[] = [
+                'ID' => $val['ID'],
+                'STATUS' => 'CAL_YES',
+            ];
         }
         //电费更新
         if (!empty($calArr)) {
             $res = ElectricService::instance()->calRoom($orgId, $calArr);
         }
+        //更新已处理电费
+        $this->actionModel->saveAll($upIds);
 
         return true;
     }
