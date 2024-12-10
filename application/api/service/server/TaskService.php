@@ -31,19 +31,23 @@ class TaskService extends BaseService
     {
         $list = $this->ledgerRoomModel
             ->where('DAYS', '>', 0)
+            ->where('RECORD_DATA', '>', 0)
             ->where('STATUS','<>', 'CAL_YES')
             ->field('ID,E_ID,BEGIN_TIME,END_TIME,RECORD_DATA')
+            ->limit(801,200)
             ->select();
         $list = collection($list)->toArray();
 
+        $ckSer = new CheckinService();
         $calArr = $upIds = [];
         foreach ($list as $val) {
             $record = bcdiv($val['RECORD_DATA'], 100);
+            $records = $ckSer->getRoomPre($val['E_ID'], $record);
             $calArr[] = [
                 'ROOM_ID' => $val['E_ID'],
                 'BEGIN_TIME' => $val['BEGIN_TIME'],
                 'END_TIME' => date('Y-m-d 23:59:59', strtotime($val['END_TIME'])),
-                'RECORD_DATA' => $record,
+                'RECORD_DATA' => $records,
             ];
             array_push($upIds, $val['ID']);
         }

@@ -86,6 +86,7 @@ class FeeService extends BaseService
                         'NAME' => $item['person_id'],
                         'FEE_PERIOD_ID' => $periodId,
                         'CREATE_TIME' => $time,
+                        'STATUS' => 'CAL_YES',
                     ];
                     $actionId = $this->actionModel->insertGetId($action);
                     if (!$actionId) {
@@ -307,7 +308,7 @@ class FeeService extends BaseService
             }
             $roomStr = "$house-$room";
             //todo:导入11月电费暂定
-            $end = date('Y-11-28 23:59:59');
+            $end = date('Y-m-28 23:59:59');
             $roomId = $this->placeModel
                 ->where('NO', $roomStr)
                 ->value('ID');

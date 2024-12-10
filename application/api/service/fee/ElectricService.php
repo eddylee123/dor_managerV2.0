@@ -275,8 +275,8 @@ class ElectricService extends BaseService
                 ->where('STATE', 'CHECKIN')
                 ->whereIn('ROOM_ID', $roomIds)
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
-            //员工周期记录
             $checkIds = array_column($check, 'ID');
+            //员工周期记录
             $period = $this->ledgerCheckinModel
                 ->whereIn('E_ID', $checkIds)
                 ->group('E_ID')
@@ -404,7 +404,7 @@ class ElectricService extends BaseService
                         ];
                     }
                 }
-            }var_dump($feeArr);exit();
+            }
             return $this->feeHandle($feeArr);
         } catch (Exception $e) {
             app_exception($e->getMessage());

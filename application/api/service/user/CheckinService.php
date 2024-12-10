@@ -12,6 +12,7 @@ use app\api\model\place\Place;
 use app\api\model\place\PlaceProp;
 use app\api\model\record\CheckinRecord;
 use app\api\model\record\Visitor;
+use app\api\model\view\LedgerRoom;
 use app\api\service\api\CommonService;
 use app\api\service\BaseService;
 use app\api\service\fee\ElectricService;
@@ -30,6 +31,7 @@ class CheckinService extends BaseService
     protected $placePropModel;
     protected $visitorModel;
     protected $actionModel;
+    protected $ledgerRoomModel;
 
     public function __construct()
     {
@@ -43,6 +45,7 @@ class CheckinService extends BaseService
         $this->placePropModel = new PlaceProp();
         $this->visitorModel = new Visitor();
         $this->actionModel = new Action();
+        $this->ledgerRoomModel = new LedgerRoom();
 
     }
 
@@ -902,20 +905,12 @@ class CheckinService extends BaseService
     public function getRoomPre($roomId, $electric, $calAuto=false)
     {
         //宿舍上个结算日
-        $object = $this->actionModel
-            ->alias('a')
-            ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
-            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID');
-        if ($calAuto) {
-            $object->where('a.STATUS','=', 'CAL_YES');
-        }
-
-        $roomPre = $object
-            ->where('a.E_TYPE', 'ROOM')
-            ->where('a.E_ID', $roomId)
-            ->order('a.ID', 'desc')
-            ->field('a.ID,fl.RECORD_DATA')
+        $roomPre = $this->ledgerRoomModel
+            ->where('E_ID', $roomId)
+            ->where('STATUS','=', 'CAL_YES')
+            ->field('MAX(RECORD_DATA) RECORD_DATA')
             ->find();
+
         //周期电量差
         if (!empty($roomPre['RECORD_DATA']) && $electric > 0) {
             $eleRange = bcsub($electric, bcdiv($roomPre['RECORD_DATA'], 100, 2), 2);
