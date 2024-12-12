@@ -420,8 +420,8 @@ class CheckinService extends BaseService
                 Arr::forget($param, ['USERNAME', 'ID_CARD', 'TEL', 'SEX', 'ADDRESS', 'SOURCE']);
                 $param['ORG_ID'] = $room['ORG_ID'];
                 $param['STATE'] = 'CHECKIN';
-                empty($param['CHECKIN_DATE']) && $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
-
+//                empty($param['CHECKIN_DATE']) && $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
+                $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
                 $rs0 = $this->checkinModel->save($param);
                 if (!$rs0) {
                     throw new Exception('入住操作失败');
@@ -469,7 +469,7 @@ class CheckinService extends BaseService
             }
         }
         $param['STATE'] = strtotime($param['CHECKIN_DATE']) > time() ? 'WAIT_CHECKIN' : 'CHECKIN';
-
+        $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
         $rs0 = $checkin->save($param);
         if (!$rs0) {
             throw new Exception('入住操作失败');
