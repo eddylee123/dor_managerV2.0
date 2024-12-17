@@ -20,7 +20,7 @@ class NormalService extends BaseService
     {
         $is = $this->checkinModel
             ->where('PERSON_ID',$empNo)
-            ->where('STATE','CHECKIN')
+            ->whereIn('STATE',['CHECKIN','WAIT_CHECKOUT'])
             ->value('ID');
 
         return ['CHECKIN'=>!empty($is)];
