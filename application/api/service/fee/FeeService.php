@@ -48,9 +48,11 @@ class FeeService extends BaseService
 
     public function checkout(array $param)
     {
-        $checkin = $this->checkinModel->find($param['ID']);
+        $checkin = $this->checkinModel
+            ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+            ->find($param['ID']);
         if (empty($checkin)) {
-            app_exception('系统数据异常');
+            app_exception('当前未入住');
         }
         unset($param['ID']);
 

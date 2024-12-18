@@ -534,11 +534,10 @@ class CheckinService extends BaseService
     public function preCheckout(string $orgId, array $param)
     {
         $endTimeStr = $param['CHECKOUT_DATE'] ?? date('Y-m-d 23:59:59');
-        $checkin = $this->checkinModel->find($param['ID']);
+        $checkin = $this->checkinModel
+            ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+            ->find($param['ID']);
         if (empty($checkin)) {
-            app_exception('系统数据异常');
-        }
-        if ($checkin['STATE'] != 'CHECKIN') {
             app_exception('当前未入住');
         }
         //房间属性
