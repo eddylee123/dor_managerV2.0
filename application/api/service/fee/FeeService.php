@@ -46,7 +46,7 @@ class FeeService extends BaseService
         $this->ledgerCheckinModel = new LedgerCheckin();
     }
 
-    public function checkout(array $param)
+    public function checkout(array $param, array $user)
     {
         $checkin = $this->checkinModel
             ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
@@ -147,7 +147,7 @@ class FeeService extends BaseService
                     'auditResult' => 'AGREE',
                     'auditOpinion' => '同意',
                 ];
-                $rsL = Kww::dingPush($dingData);
+                $rsL = Kww::dingPush($dingData, $user['tokenId'] ?? '');
             }
 
             return true;

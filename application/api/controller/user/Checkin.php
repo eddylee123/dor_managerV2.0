@@ -123,7 +123,7 @@ class Checkin extends BaseController
     {
         if (empty($this->Data['ID'])) app_exception('请求参数不能为空');
 
-        $rs = FeeService::instance()->checkout($this->Data);
+        $rs = FeeService::instance()->checkout($this->Data, $this->User);
 
         app_response(200, $rs);
     }
