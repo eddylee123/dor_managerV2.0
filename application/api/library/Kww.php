@@ -68,7 +68,7 @@ class Kww
     public static function dingPush(array $param, string $tokenId)
     {
         if (Env::get('app.master')) {
-            $url = "http://10.249.0.11:8090/api/w/dispatch";
+            $url = "http://10.249.0.11:8090/w/dispatch";
         } else {
             $url = "http://220.168.154.86:18801/api/w/dispatch";
         }
