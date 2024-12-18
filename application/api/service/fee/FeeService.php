@@ -143,7 +143,7 @@ class FeeService extends BaseService
                 $dingData = [
                     'flowId' => $checkin['FLOW_ID'],
                     'authId' => 'DT00241112143412180002',
-                    'auditUserNo' => $checkin['PERSON_ID'],
+                    'auditUserNo' => $user['userNo'] ?? '',
                     'auditResult' => 'AGREE',
                     'auditOpinion' => '同意',
                 ];
@@ -345,7 +345,7 @@ class FeeService extends BaseService
                 ->order('fl.RECORD_DATA', 'desc')
                 ->field('a.ID,fp.END_TIME,fl.RECORD_DATA')
                 ->find();
-//            var_dump($roomPre);exit();
+
             //周期电量差
             if (!empty($roomPre['RECORD_DATA'])) {
                 $eleRange = bcsub($number, bcdiv($roomPre['RECORD_DATA'], 100, 2), 2);
