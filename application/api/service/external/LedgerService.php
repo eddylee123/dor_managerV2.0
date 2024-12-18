@@ -156,7 +156,7 @@ class LedgerService extends BaseService
         $mEnd = date('Y-m-t 23:59:59');
         $electric = $this->ledgerCheckinModel
             ->where("PERSON_ID", $param['EMP_NO'])
-            ->where("BUSI_TYPE", 'ELECTRIC_FEE')
+            ->whereIn("BUSI_TYPE", ['ELECTRIC_FEE','ELECTRIC_OUT'])
             ->whereBetween("END_TIME", [$mStart, $mEnd])
             ->sum('RECORD_DATA');
         //资产扣款
