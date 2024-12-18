@@ -554,6 +554,7 @@ class CheckinService extends BaseService
             app_exception('房间电费低于记录值');
         }
         $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange, $endTimeStr);
+
         if (empty($feeArr)) {
             app_exception('电费数据异常');
         }
@@ -562,7 +563,7 @@ class CheckinService extends BaseService
             return $it2['check_id'] == $param['ID'];
         });
         $feeData = reset($feeData);
-        //员工已产生电费
+        //周期内员工已产生电费展示
         $feeLog = $this->actionModel
             ->alias('a')
             ->join('dor_fee_period fp', 'fp.ID=a.FEE_PERIOD_ID')
@@ -589,7 +590,7 @@ class CheckinService extends BaseService
         $FEE = array_merge($fee, $feeEnd);
         $ASSIGN_KEYS = $checkin['ASSIGN_KEYS'];
 
-        //缓存
+        //确认退宿缓存
         $this->redis->set(sprintf(BaseCache::fee_emp, $checkin['PERSON_ID']), json_encode($feeArr), 180);
         $this->redis->set(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']), $electric, 180);
 

@@ -87,7 +87,7 @@ class ElectricService extends BaseService
             //宿舍当前入住记录
             $checkRoom = $this->checkinModel
                 ->where('ROOM_ID', $check['ROOM_ID'])
-                ->where('STATE', 'CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             $checkGroup = array_group_by($checkRoom, 'ROOM_ID');
             //员工周期记录
@@ -272,7 +272,7 @@ class ElectricService extends BaseService
             $feeArr = [];
             $roomIds = array_column($calArr, 'ROOM_ID');
             $check = $this->checkinModel
-                ->where('STATE', 'CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->whereIn('ROOM_ID', $roomIds)
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             $checkIds = array_column($check, 'ID');

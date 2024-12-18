@@ -181,7 +181,7 @@ class Server
                             //员工
                             $check = $this->checkinModel
                                 ->where('PERSON_ID',$emp)
-                                ->where('STATE','CHECKIN')
+                                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                                 ->value('ID');
                             if(!empty($check)) continue;
 
@@ -206,7 +206,7 @@ class Server
                             if (empty($visitId)) continue;
                             $check = $this->checkinModel
                                 ->where('PERSON_ID',$visitId)
-                                ->where('STATE','CHECKIN')
+                                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                                 ->value('ID');
                             if(!empty($check)) continue;
 
@@ -315,7 +315,7 @@ class Server
 
             $check = $this->checkinModel
                 ->where('PERSON_ID',$emp)
-                ->where('STATE','CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->field('ID,ROOM_ID,BED_ID')
                 ->find();
 
@@ -413,7 +413,7 @@ class Server
 
             $check = $this->checkinModel
                 ->where('PERSON_ID',$visitId)
-                ->where('STATE','CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->field('ID,ROOM_ID,BED_ID')
                 ->find();
 
@@ -533,7 +533,7 @@ class Server
             }
             $check = $this->checkinModel
                 ->where('PERSON_ID',$emp)
-                ->where('STATE','CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->where('UPDATE_TIME','<', '2024-10-18')
                 ->field('ID,ROOM_ID,BED_ID')
                 ->order('id','desc')
@@ -643,7 +643,7 @@ class Server
             //入住
             $checkList = $this->checkinModel
                 ->field('ID,ROOM_ID,BED_ID')
-                ->where('STATE','CHECKIN')
+                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                 ->select();
             $checkList = collection($checkList)->toArray();
             $checkBed = array_group_by($checkList, 'BED_ID');
@@ -1140,7 +1140,7 @@ class Server
                 $record = $this->checkinModel
                     ->where('ROOM_ID',$roomId)
                     ->where('BED_ID',$bedId)
-                    ->where('STATE','CHECKIN')
+                    ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                     ->where('ORG_ID','06')
                     ->value('PERSON_ID');
                 if (!empty($record) && $record != $emp) {
@@ -1148,7 +1148,7 @@ class Server
                     $record = $this->checkinModel
                         ->where('ROOM_ID',$roomId)
                         ->where('BED_ID',$bedId)
-                        ->where('STATE','CHECKIN')
+                        ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
                         ->where('ORG_ID','06')
                         ->update(['STATE'=>'CHECKOUT','UPDATE_TIME'=>$time]);
                 }
