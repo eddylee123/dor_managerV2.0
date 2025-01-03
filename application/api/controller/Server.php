@@ -743,7 +743,7 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 4);
+        $index = Request::instance()->param('index', 6);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\房间初始化电量.xlsx';
         $reader = new Xlsx();
@@ -789,7 +789,7 @@ class Server
      */
     public function upEmpElePre()
     {
-        $index = Request::instance()->param('index', 5);
+        $index = Request::instance()->param('index', 6);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\个人电费记录.xlsx';
         $reader = new Xlsx();

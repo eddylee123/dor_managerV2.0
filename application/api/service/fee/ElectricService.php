@@ -488,7 +488,7 @@ class ElectricService extends BaseService
     public function eleHandle(array $room, string $electric)
     {
         $time = date('Y-m-d H:i:s');
-        $endTimeStr = date('Y-m-d 23:59:59');
+        $endTimeStr = date('Y-m-28 23:59:59', strtotime("-1 month"));
 //        Db::startTrans();
         try {
             $mulEle = bcmul($electric, 100);
