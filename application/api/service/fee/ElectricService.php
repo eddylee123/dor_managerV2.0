@@ -175,6 +175,7 @@ class ElectricService extends BaseService
                         });
                         $userData = reset($userData);
                         $electric = $userData['day'] * 1;
+                        $payD = bcmul(100,bcsub($electric, bcmul($userData['subsidy'], $eleConfig['ELECTRIC_PRICE'], 2), 2));
                         $feeArr[] = [
                             'check_id' => $userData['ID'],
                             'person_id' => $userData['PERSON_ID'],
@@ -184,7 +185,7 @@ class ElectricService extends BaseService
                             'end_time' => $endTimeStr,
                             'electric' => bcmul(100,$electric),
                             'subsidy' => bcmul(100,$userData['subsidy']),
-                            'pay' => bcmul(100,bcsub($electric, bcmul($userData['subsidy'], $eleConfig['ELECTRIC_PRICE'], 2), 2)),
+                            'pay' => max($payD, 0),
                             'sub' => bcmul(100,bcmul($userData['subsidy'], $eleConfig['ELECTRIC_PRICE'], 2)),
                         ];
                     } else {
