@@ -656,6 +656,27 @@ class CheckinService extends BaseService
         return false;
     }
 
+    public function upRoomStatus($roomId)
+    {
+        $bed = $this->placeModel
+            ->alias('a')
+            ->join('dor_place_relation b', "a.ID=b.B_ID")
+            ->where('a.TYPE', 'BED')
+            ->where('b.A_ID', $roomId)
+            ->where('a.LINK_TYPE', '<>', 'MISC')
+            ->column('LINK_TYPE,STATUS', 'a.ID');
+        $unused = array_filter($bed, function ($item){
+            return $item['STATUS'] == 'UNUSED';
+        });
+        $roomStatus = count($unused) < 1 ? 'FULL' : 'VACANT';
+        $rsRoom = $this->placeModel->find($roomId)->save(['STATUS'=>$roomStatus]);
+        if ($rsRoom === false) {
+            throw new Exception('房间状态更新失败');
+        }
+
+        return true;
+    }
+
     public function getEmpCache($personId)
     {
         $empStr = $this->redis->get(sprintf(BaseCache::base_emp, $personId));

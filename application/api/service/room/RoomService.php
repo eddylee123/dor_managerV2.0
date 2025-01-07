@@ -8,6 +8,7 @@ use app\api\model\place\PlaceRelation;
 use app\api\model\record\CheckinRecord;
 use app\api\service\api\CommonService;
 use app\api\service\BaseService;
+use app\api\service\user\CheckinService;
 use think\Db;
 use think\Exception;
 
@@ -264,6 +265,8 @@ class RoomService extends BaseService
                         if ($bedSave === false) {
                             throw new Exception('床位更新失败');
                         }
+                        //房间状态更新
+                        CheckinService::instance()->upRoomStatus($roomId);
                     }
                 }
             }
