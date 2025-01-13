@@ -135,8 +135,8 @@ class ElectricService extends BaseService
 
                         foreach ($subsidyGroup[$emp['rankName']] as $it1) {
                             $subsidyInt = (int)$it1['QUANTITY'];
-                            $time = time();
                             //补贴时间年替换
+                            $time = time();
                             $beginTime = strtotime(str_replace('2024', date('Y'), $it1['BEGIN_TIME']));
                             $endTime = strtotime(str_replace('2024', date('Y'), $it1['END_TIME']));
                             if (date('m', strtotime($it1['BEGIN_TIME'])) == 12) {
@@ -340,9 +340,20 @@ class ElectricService extends BaseService
                         $subNum = 0;
                         foreach ($subsidyGroup[$emp['rankName']] as $it2) {
                             $subsidyInt = (int)$it2['QUANTITY'];
-                            if (date('md',strtotime($it2['BEGIN_TIME'])) <= date('md',$pointTime) &&
-                                date('md',strtotime($it2['END_TIME'])) >= date('md', $subTime)
-                            ) {
+                            //补贴时间年替换
+                            $beginTime = strtotime(str_replace('2024', date('Y'), $it2['BEGIN_TIME']));
+                            $endTime = strtotime(str_replace('2024', date('Y'), $it2['END_TIME']));
+                            if (date('m', strtotime($it2['BEGIN_TIME'])) == 12) {
+                                //跨年周期
+                                $endTime = strtotime(str_replace('2025', date('Y'), $it2['END_TIME']));
+                                if (date('m',strtotime($item['BEGIN_TIME'])) == 12) {
+                                    //当年12月
+                                    $endTime = strtotime("+1 year", $endTime);
+                                } else {
+                                    $beginTime = strtotime("-1 year", $beginTime);
+                                }
+                            }
+                            if ($beginTime <= $pointTime && $endTime >= $subTime) {
                                 //未跨周期
                                 $monthDays = (int)get_day($item['BEGIN_TIME'],$item['END_TIME']); // 获取当前月份的天数
                                 $rangeDay = get_day(date('Y-m-d',$pointTime), $item['END_TIME']);
@@ -352,17 +363,13 @@ class ElectricService extends BaseService
                                     $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                     $subNum += bcmul($subsidyDay, $rangeDay, 2);
                                 }
-                            } elseif (date('md',strtotime($it2['BEGIN_TIME'])) <= date('md',$pointTime) &&
-                                date('md',strtotime($it2['END_TIME'])) >= date('md',$pointTime) &&
-                                date('md',strtotime($it2['END_TIME'])) <= date('md', $subTime)) {
+                            } elseif ($beginTime <= $pointTime && $endTime >= $pointTime && $endTime <= $subTime) {
                                 //计算开始周期补贴
                                 $monthDays = (int)date('t', $pointTime); // 获取当前月份的天数
                                 $subsidyDay = round($subsidyInt/$monthDays, 4);; //单日补贴度数
                                 $rangeDay = get_day($pointStr, date('Y-m-t', $pointTime));
                                 $subNum += bcmul($subsidyDay, $rangeDay, 2);
-                            } elseif (date('md',strtotime($it2['BEGIN_TIME'])) >= date('md',$pointTime) &&
-                                date('md',strtotime($it2['BEGIN_TIME'])) <= date('md', $subTime) &&
-                                date('md',strtotime($it2['END_TIME'])) >= date('md', $subTime)) {
+                            } elseif ($beginTime >= $pointTime && $beginTime <= $subTime && $endTime >= $subTime) {
                                 //计算结束周期补贴
                                 $monthDays = (int)date('t', $subTime); // 获取当前月份的天数
                                 $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
