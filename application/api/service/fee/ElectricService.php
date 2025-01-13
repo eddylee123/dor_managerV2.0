@@ -135,9 +135,21 @@ class ElectricService extends BaseService
 
                         foreach ($subsidyGroup[$emp['rankName']] as $it1) {
                             $subsidyInt = (int)$it1['QUANTITY'];
-                            if (date('md',strtotime($it1['BEGIN_TIME'])) <= date('md',$pointTime) &&
-                                date('md',strtotime($it1['END_TIME'])) >= date('md')
-                                ) {
+                            $time = time();
+                            //补贴时间年替换
+                            $beginTime = strtotime(str_replace('2024', date('Y'), $it1['BEGIN_TIME']));
+                            $endTime = strtotime(str_replace('2024', date('Y'), $it1['END_TIME']));
+                            if (date('m', strtotime($it1['BEGIN_TIME'])) == 12) {
+                                //跨年周期
+                                $endTime = strtotime(str_replace('2025', date('Y'), $it1['END_TIME']));
+                                if (date('m') == 12) {
+                                    //当年12月
+                                    $endTime = strtotime("+1 year", $endTime);
+                                } else {
+                                    $beginTime = strtotime("-1 year", $beginTime);
+                                }
+                            }
+                            if ($beginTime <= $pointTime && $endTime >= $time) {
                                 //未跨周期
                                 $monthDays = date('t'); // 获取当前月份的天数
                                 $rangeDay = get_day($pointTimeStr, $endTimeStr);
@@ -147,17 +159,13 @@ class ElectricService extends BaseService
                                     $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                     $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
                                 }
-                            } elseif (date('md',strtotime($it1['BEGIN_TIME'])) <= date('md',$pointTime) &&
-                                date('md',strtotime($it1['END_TIME'])) >= date('md',$pointTime) &&
-                                date('md',strtotime($it1['END_TIME'])) <= date('md')) {
+                            } elseif ($beginTime <= $pointTime && $endTime >= $pointTime && $endTime <= $time) {
                                 //计算开始周期补贴
                                 $monthDays = date('t', $pointTime); // 获取当前月份的天数
                                 $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
                                 $rangeDay = get_day($pointTimeStr, date('Y-m-t', $pointTime));
                                 $it['subsidy'] += bcmul($subsidyDay, $rangeDay, 2);
-                            } elseif (date('md',strtotime($it1['BEGIN_TIME'])) >= date('md',$pointTime) &&
-                                date('md',strtotime($it1['BEGIN_TIME'])) <= date('md') &&
-                                date('md',strtotime($it1['END_TIME'])) >= date('md')) {
+                            } elseif ($beginTime >= $pointTime && $beginTime <= $time && $endTime >= $time) {
                                 //计算结束周期补贴
                                 $monthDays = date('t'); // 获取当前月份的天数
                                 $subsidyDay = round($subsidyInt/$monthDays, 4); //单日补贴度数
