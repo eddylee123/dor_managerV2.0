@@ -136,7 +136,7 @@ class ElectricService extends BaseService
                         foreach ($subsidyGroup[$emp['rankName']] as $it1) {
                             $subsidyInt = (int)$it1['QUANTITY'];
                             //补贴时间年替换
-                            $time = time();
+                            $time = strtotime($endTimeStr);
                             $beginTime = strtotime(str_replace('2024', date('Y'), $it1['BEGIN_TIME']));
                             $endTime = strtotime(str_replace('2024', date('Y'), $it1['END_TIME']));
                             if (date('m', strtotime($it1['BEGIN_TIME'])) == 12) {
