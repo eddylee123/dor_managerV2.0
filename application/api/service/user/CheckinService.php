@@ -868,7 +868,7 @@ class CheckinService extends BaseService
             $feeArr = ElectricService::instance()->calPerson($orgId, $checkin['ID'], $eleRange, $endTimeStr);
 
             //房间电费记录新增
-            ElectricService::instance()->eleHandle($roomOld->toArray(), $electric);
+            ElectricService::instance()->eleHandle($roomOld->toArray(), $electric, $endTimeStr);
             $rs0 = ElectricService::instance()->feeHandle($feeArr);
             if ($rs0['msg'] != 'success') {
                 app_exception('操作失败，请咨询管理员');

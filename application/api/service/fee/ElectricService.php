@@ -499,12 +499,13 @@ class ElectricService extends BaseService
      * 房间电费新增
      * @param array $room
      * @param string $electric
-     * DateTime: 2024-07-19 16:03
+     * @param string $endTimeStr
+     * @return true|void
+     * DateTime: 2025/1/23 15:34
      */
-    public function eleHandle(array $room, string $electric)
+    public function eleHandle(array $room, string $electric, string $endTimeStr)
     {
         $time = date('Y-m-d H:i:s');
-        $endTimeStr = date('Y-m-28 23:59:59', strtotime("-1 month"));
 //        Db::startTrans();
         try {
             $mulEle = bcmul($electric, 100);

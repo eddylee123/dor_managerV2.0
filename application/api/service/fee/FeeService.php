@@ -56,6 +56,7 @@ class FeeService extends BaseService
         }
         unset($param['ID']);
 
+        $endTimeStr = $param['CHECKOUT_DATE'] ?? date('Y-m-d 23:59:59');
         $cache = $this->redis->get(sprintf(BaseCache::fee_emp, $checkin['PERSON_ID']));
         if (empty($cache)) {
             app_exception('费用数据异常');
@@ -131,7 +132,7 @@ class FeeService extends BaseService
             //房间电费记录新增
             if (in_array($room['LINK_TYPE'], Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
                 $feeNum = $this->redis->get(sprintf(BaseCache::fee_num, $checkin['PERSON_ID']));
-                ElectricService::instance()->eleHandle($room->toArray(), $feeNum);
+                ElectricService::instance()->eleHandle($room->toArray(), $feeNum, $endTimeStr);
             }
 
             Db::commit();

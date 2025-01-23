@@ -778,7 +778,7 @@ class Server
                 continue;
             }
 
-            $eleService->eleHandle($roomInfo->toArray(), $number);
+            $eleService->eleHandle($roomInfo->toArray(), $number, '2023-07-01');
         }
         echo 'success';
     }
