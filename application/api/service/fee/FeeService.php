@@ -140,16 +140,16 @@ class FeeService extends BaseService
             //处理房间床位状态
             CheckinService::instance()->setRoomStatus($checkin['ROOM_ID'], $checkin['BED_ID'],'checkout');
             //退宿钉钉通知
-            if (!empty($checkin['FLOW_ID'])) {
-                $dingData = [
-                    'flowId' => $checkin['FLOW_ID'],
-                    'authId' => 'DT00241112143412180002',
-                    'auditUserNo' => $user['userNo'] ?? '',
-                    'auditResult' => 'AGREE',
-                    'auditOpinion' => '同意',
-                ];
-                $rsL = Kww::dingPush($dingData, $user['tokenId'] ?? '');
-            }
+//            if (!empty($checkin['FLOW_ID'])) {
+//                $dingData = [
+//                    'flowId' => $checkin['FLOW_ID'],
+//                    'authId' => 'DT00241112143412180002',
+//                    'auditUserNo' => $user['userNo'] ?? '',
+//                    'auditResult' => 'AGREE',
+//                    'auditOpinion' => '同意',
+//                ];
+//                $rsL = Kww::dingPush($dingData, $user['tokenId'] ?? '');
+//            }
 
             return true;
         } catch (Exception $e) {

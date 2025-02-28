@@ -743,9 +743,9 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 6);
+        $index = Request::instance()->param('index', 0);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\房间初始化电量.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据更新2025\房间初始化电量.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -778,20 +778,20 @@ class Server
                 continue;
             }
 
-            $eleService->eleHandle($roomInfo->toArray(), $number, '2023-07-01');
+            $eleService->eleHandle($roomInfo->toArray(), $number, '2025-01-28');
         }
         echo 'success';
     }
 
     /**
-     * 更新5、6、7月入住电费记录
+     * 更新入住电费记录
      * DateTime: 2024-07-28 16:05
      */
     public function upEmpElePre()
     {
-        $index = Request::instance()->param('index', 6);
+        $index = Request::instance()->param('index', 0);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化1\个人电费记录.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据更新2025\个人电费记录.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
