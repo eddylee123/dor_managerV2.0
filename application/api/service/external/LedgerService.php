@@ -82,9 +82,9 @@ class LedgerService extends BaseService
                     continue;
                 }
                 $dataR = $it['RECORD_DATA'];
-                if ($it['FLAG']=='sub' && $it['RECORD_DATA'] > 0) {
-                    $dataR = -$it['RECORD_DATA'];
-                }
+//                if ($it['FLAG']=='sub' && $it['RECORD_DATA'] > 0) {
+//                    $dataR = -$it['RECORD_DATA'];
+//                }
 
                 //存在旧记录
                 if (!empty($ledgerArr[$it['BUSI_TYPE']])) {
