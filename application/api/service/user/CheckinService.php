@@ -827,7 +827,7 @@ class CheckinService extends BaseService
         if (in_array($roomLink, Sys::RoomFeeLog) && empty($param['ELECTRIC'])) {
             app_exception('用电度数不能为空');
         }
-        $roomOld = $this->placeModel->find($param['ROOM_ID']);
+        $roomOld = $this->placeModel->find($checkin['ROOM_ID']);
         $room = $this->placeModel->find($param['ROOM_ID']);
         if (!$room) {
             app_exception('房间信息不存在');

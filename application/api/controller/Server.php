@@ -743,7 +743,7 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 0);
+        $index = Request::instance()->param('index', 1);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据更新2025\房间初始化电量.xlsx';
         $reader = new Xlsx();
@@ -789,7 +789,7 @@ class Server
      */
     public function upEmpElePre()
     {
-        $index = Request::instance()->param('index', 0);
+        $index = Request::instance()->param('index', 1);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据更新2025\个人电费记录.xlsx';
         $reader = new Xlsx();
@@ -896,7 +896,7 @@ class Server
         $count = 0;
         for ($currentRow = 4; $currentRow <= $allRow; $currentRow++) {
             $keyEnd = intval($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
-            $houseC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
+            $inRoomC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
             $room = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
             $roomType = trim($currentSheet->getCellByColumnAndRow(6, $currentRow)->getValue());
             $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
@@ -909,15 +909,31 @@ class Server
             $idCard = intval($currentSheet->getCellByColumnAndRow(16, $currentRow)->getValue());
             $remark = trim($currentSheet->getCellByColumnAndRow(21, $currentRow)->getValue());
 
-            if (empty($room)) continue;
-            !empty($houseC) && $house = substr($houseC, 0, 1);
-            !empty($checkinTime) && $checkinTime = format_time($checkinTime);
+            $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+            if (strlen($inRoomC) == 4) {
+                $attr = substr($inRoomC, 0 ,1);
+                $house = $arr[$attr] ?? 'C';
+                $room = substr($inRoomC, 1);
+            } else {
+                $house = 'C';
+                $room = $inRoomC;
+            }
+            if (strlen($outRoomC) == 4) {
+                $attr1 = substr($outRoomC, 0 ,1);
+                $house0 = $arr[$attr1] ?? 'C';
+                $room0 = substr($outRoomC, 1);
+            } else {
+                $house0 = 'C';
+                $room0 = $outRoomC;
+            }
 
+            $bedId0 = $this->placeModel->where('NO',"$house0-$room0-$bed")->value('ID');
             $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
             $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
-            if (empty($roomId) || empty($bedId)) {
+            if (empty($roomId) || empty($bedId) || empty($bedId0)) {
                 continue;
             }
+
 //            Db::startTrans();
             try {
                 //入住
