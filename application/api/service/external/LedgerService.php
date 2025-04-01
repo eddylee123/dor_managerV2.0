@@ -2,6 +2,7 @@
 
 namespace app\api\service\external;
 
+use app\api\library\constant\commonConstant;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
@@ -156,8 +157,9 @@ class LedgerService extends BaseService
         $mEnd = date('Y-m-t 23:59:59');
         $electric = $this->ledgerCheckinModel
             ->where("PERSON_ID", $param['EMP_NO'])
-            ->whereIn("BUSI_TYPE", ['ELECTRIC_FEE','ELECTRIC_OUT'])
-            ->whereBetween("END_TIME", [$mStart, $mEnd])
+            ->whereIn("BUSI_TYPE", ['ELECTRIC_OUT'])
+//            ->whereIn("BUSI_TYPE", ['ELECTRIC_FEE','ELECTRIC_OUT'])
+//            ->whereBetween("END_TIME", [$mStart, $mEnd])
             ->sum('RECORD_DATA');
         //资产扣款
         $repair = $this->repairModel
@@ -171,5 +173,54 @@ class LedgerService extends BaseService
         ];
 
         return compact('EMP_NO', 'LEDGER','DORM');
+    }
+
+    public function ledgerList(array $param)
+    {
+        //台账
+        $LEDGER = [];
+        $mStart = date('Y-m-01 00:00:00');
+        $mEnd = date('Y-m-t 23:59:59');
+        $ledgerMap = commonConstant::ledgerMap;
+
+        $list = $this->actionModel
+            ->alias('a')
+            ->join('dor_fee_ledger fl', 'fl.ACTION_ID=a.ID')
+            ->where('a.E_TYPE', $param['TYPE'])
+            ->whereIn('a.NAME', $param['EMP_NOS'])
+            ->order('a.ID', 'desc')
+            ->field('a.ID,a.NAME EMP_NO,fl.BUSI_TYPE,fl.RECORD_DATA,fl.REMARK,fl.CREATE_TIME')
+            ->select();
+
+        $eleList = $this->ledgerCheckinModel
+            ->field('PERSON_ID,sum(RECORD_DATA) as RECORD_DATA')
+            ->whereIn("PERSON_ID", $param['EMP_NOS'])
+            ->whereIn("BUSI_TYPE", ['ELECTRIC_OUT'])
+            ->group('PERSON_ID')
+            ->select();
+
+        $listGroup = array_group_by($list,'EMP_NO');
+        $eleGroup = array_group_by($eleList,'PERSON_ID');
+        foreach ($listGroup as $empNo=>$item) {
+            foreach ($item as $it) {
+                $LEDGER[$empNo][] = [
+                    "fieldLabel" => $ledgerMap[$it['BUSI_TYPE']] ?? '',
+                    "fieldName" => $it['BUSI_TYPE'],
+                    "fieldValue" => $it['RECORD_DATA']
+                ];
+            }
+        }
+        //电费
+        foreach ($eleGroup as $empNo=>$item) {
+            foreach ($item as $it) {
+                $LEDGER[$empNo][] = [
+                    "fieldLabel" => $ledgerMap['ELECTRIC_FEE'] ?? '',
+                    "fieldName" => 'ELECTRIC_FEE',
+                    "fieldValue" => $it['RECORD_DATA']
+                ];
+            }
+        }
+
+        return $LEDGER;
     }
 }
