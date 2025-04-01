@@ -16,6 +16,7 @@ class LedgerValidate extends Validate
         'FLAG'  => 'require',
         'RECORD_DATA'  => 'require|number|max:11',
         'REMARK'  => 'max:50',
+        'EMP_NOS'  => 'require|array|max:100',
     ];
 
     /**
@@ -30,6 +31,9 @@ class LedgerValidate extends Validate
         'RECORD_DATA.number'     => '记录值格式错误',
         'RECORD_DATA.max'     => '记录值不能超过11个字符',
         'REMARK.max'     => '说明文字不能超过50个字符',
+        'EMP_NOS.require' => '工号必须',
+        'EMP_NOS.array'     => '工号数据格式错误',
+        'EMP_NOS.max'     => '工号不能超过100个',
     ];
 
     /**
@@ -43,5 +47,6 @@ class LedgerValidate extends Validate
      */
     protected $scene = [
         'ledger' => ['BUSI_TYPE','FLAG','RECORD_DATA','REMARK'],
+        'ledger_list' => ['EMP_NOS'],
     ];
 }

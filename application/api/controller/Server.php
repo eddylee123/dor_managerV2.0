@@ -743,7 +743,7 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 1);
+        $index = Request::instance()->param('index', 2);
 
         $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据更新2025\房间初始化电量.xlsx';
         $reader = new Xlsx();
@@ -778,7 +778,7 @@ class Server
                 continue;
             }
 
-            $eleService->eleHandle($roomInfo->toArray(), $number, '2025-01-28');
+            $eleService->eleHandle($roomInfo->toArray(), $number, '2025-03-28');
         }
         echo 'success';
     }

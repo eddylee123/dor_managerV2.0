@@ -53,4 +53,21 @@ class Ledger extends BaseController
         $rs = LedgerService::instance()->ledgerByNo($param);
         app_response(200, $rs);
     }
+
+    /**
+     * 账单列表
+     * DateTime: 2025/4/1 17:21
+     */
+    public function ledgerList()
+    {
+        $param = $this->Data;
+        $param['TYPE'] = 'LEAVE';
+        $validate = new LedgerValidate();
+        $result = $validate->scene('ledger_list')->check($param);
+        if (!$result) {
+            app_exception($validate->getError());
+        }
+        $rs = LedgerService::instance()->ledgerList($param);
+        app_response(200, $rs);
+    }
 }
