@@ -16,7 +16,7 @@ class LedgerValidate extends Validate
         'FLAG'  => 'require',
         'RECORD_DATA'  => 'require|number|max:11',
         'REMARK'  => 'max:50',
-        'EMP_NOS'  => 'require|array|max:100',
+        'EMP_NOS'  => 'require|array',
     ];
 
     /**
