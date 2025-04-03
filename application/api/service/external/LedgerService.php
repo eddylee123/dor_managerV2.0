@@ -206,7 +206,7 @@ class LedgerService extends BaseService
                 $LEDGER[$empNo][] = [
                     "fieldLabel" => $ledgerMap[$it['BUSI_TYPE']] ?? '',
                     "fieldName" => $it['BUSI_TYPE'],
-                    "fieldValue" => bcdiv($it['RECORD_DATA'], 100)
+                    "fieldValue" => bcdiv($it['RECORD_DATA'], 100,2)
                 ];
             }
         }
@@ -216,7 +216,7 @@ class LedgerService extends BaseService
                 $LEDGER[$empNo][] = [
                     "fieldLabel" => $ledgerMap['ELECTRIC_FEE'] ?? '',
                     "fieldName" => 'ELECTRIC_FEE',
-                    "fieldValue" => bcdiv($it['RECORD_DATA'], 100)
+                    "fieldValue" => bcdiv($it['RECORD_DATA'], 100,2)
                 ];
             }
         }
