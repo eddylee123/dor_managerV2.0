@@ -142,7 +142,9 @@ class LedgerService extends BaseService
             ->field('a.ID,a.NAME EMP_NO,fl.BUSI_TYPE,fl.RECORD_DATA,fl.REMARK,fl.CREATE_TIME')
             ->select();
 
+        $electric = 0;
         foreach ($list as $it) {
+            $it['BUSI_TYPE'] == 'ELECTRIC_FEE' && $electric = abs($it['RECORD_DATA']);
             $flag = $it['RECORD_DATA'] > 0 ? 'add' : 'sub';
             $LEDGER[] = [
                 'BUSI_TYPE' => $it['BUSI_TYPE'],
@@ -151,16 +153,18 @@ class LedgerService extends BaseService
                 'REMARK' => $it['REMARK'] ?? '',
             ];
         }
-        $EMP_NO = reset($list)['EMP_NO'] ?? '';
-        //电费
-        $mStart = date('Y-m-01 00:00:00');
-        $mEnd = date('Y-m-t 23:59:59');
-        $electric = $this->ledgerCheckinModel
-            ->where("PERSON_ID", $param['EMP_NO'])
-            ->whereIn("BUSI_TYPE", ['ELECTRIC_OUT'])
+        $EMP_NO = $param['EMP_NO'];
+        if ($electric == 0) {
+            //电费
+            $mStart = date('Y-m-01 00:00:00');
+            $mEnd = date('Y-m-t 23:59:59');
+            $electric = $this->ledgerCheckinModel
+                ->where("PERSON_ID", $param['EMP_NO'])
+                ->whereIn("BUSI_TYPE", ['ELECTRIC_OUT'])
 //            ->whereIn("BUSI_TYPE", ['ELECTRIC_FEE','ELECTRIC_OUT'])
 //            ->whereBetween("END_TIME", [$mStart, $mEnd])
-            ->sum('RECORD_DATA');
+                ->sum('RECORD_DATA');
+        }
         //资产扣款
         $repair = $this->repairModel
             ->where('PERSON_ID',$param['EMP_NO'])
@@ -179,8 +183,6 @@ class LedgerService extends BaseService
     {
         //台账
         $LEDGER = [];
-        $mStart = date('Y-m-01 00:00:00');
-        $mEnd = date('Y-m-t 23:59:59');
         $ledgerMap = commonConstant::ledgerMap;
 
         $list = $this->actionModel
@@ -199,10 +201,12 @@ class LedgerService extends BaseService
             ->group('PERSON_ID')
             ->select();
 
+        $isHandle = false;
         $listGroup = array_group_by($list,'EMP_NO');
         $eleGroup = array_group_by($eleList,'PERSON_ID');
         foreach ($listGroup as $empNo=>$item) {
             foreach ($item as $it) {
+                $it['BUSI_TYPE'] == 'ELECTRIC_FEE' && $isHandle = true;
                 $LEDGER[$empNo][] = [
                     "fieldLabel" => $ledgerMap[$it['BUSI_TYPE']] ?? '',
                     "fieldName" => $it['BUSI_TYPE'],
@@ -210,14 +214,16 @@ class LedgerService extends BaseService
                 ];
             }
         }
-        //电费
-        foreach ($eleGroup as $empNo=>$item) {
-            foreach ($item as $it) {
-                $LEDGER[$empNo][] = [
-                    "fieldLabel" => $ledgerMap['ELECTRIC_FEE'] ?? '',
-                    "fieldName" => 'ELECTRIC_FEE',
-                    "fieldValue" => bcdiv($it['RECORD_DATA'], 100,2)
-                ];
+        if (!$isHandle) {
+            //电费
+            foreach ($eleGroup as $empNo => $item) {
+                foreach ($item as $it) {
+                    $LEDGER[$empNo][] = [
+                        "fieldLabel" => $ledgerMap['ELECTRIC_FEE'] ?? '',
+                        "fieldName" => 'ELECTRIC_FEE',
+                        "fieldValue" => bcdiv($it['RECORD_DATA'], 100, 2)
+                    ];
+                }
             }
         }
 

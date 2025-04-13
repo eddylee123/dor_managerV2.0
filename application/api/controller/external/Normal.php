@@ -41,9 +41,20 @@ class Normal extends BaseController
             app_exception($validate->getError());
         }
 
-        is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
-        is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
         $rs = NormalService::instance()->toCheckin($param);
+        app_response(200, $rs);
+    }
+
+    public function toCheckinMulti()
+    {
+        $param = $this->Data;
+//        $validate = new NormalValidate();
+//        $result = $validate->scene('add')->check($param);
+//        if (!$result) {
+//            app_exception($validate->getError());
+//        }
+
+        $rs = NormalService::instance()->toCheckinMulti($param);
         app_response(200, $rs);
     }
 
