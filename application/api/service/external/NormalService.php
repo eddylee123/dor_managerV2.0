@@ -46,7 +46,7 @@ class NormalService extends BaseService
             'PERSON_TYPE' => 'BASE_PERSON',
             'STATE' => 'WAIT_CHECKIN',
             'ORG_ID' => $param['orgId'],
-//            'ROOM_TYPE' => $param['roomType'],
+            'REMARK' => $param['remark'],
         ];
 
         $rs = $this->checkinModel->allowField(true)->save($data);
@@ -176,6 +176,23 @@ class NormalService extends BaseService
                 app_exception('您当前已办理入住');
             }
         }
+        return true;
+    }
+
+    public function updateCheckin(array $param)
+    {
+        $info = $this->checkinModel
+            ->where('PERSON_ID',$param['empNo'])
+            ->where('STATE', '=', 'CHECKIN')
+            ->find();
+        if (empty($info)) {
+            app_exception('入住信息异常');
+        }
+        $rs = $info->save(['STATE'=>$param['state']]);
+        if ($rs === false) {
+            app_exception('更新异常');
+        }
+
         return true;
     }
 

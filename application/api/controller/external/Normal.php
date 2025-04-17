@@ -99,4 +99,15 @@ class Normal extends BaseController
 
         app_response(200, $rs);
     }
+
+    public function updateCheckin()
+    {
+        $param = $this->Data;
+        if (empty($param['empNo'])) {
+            app_exception('工号不能为空');
+        }
+
+        $rs = NormalService::instance()->updateCheckin($param);
+        app_response(200, $rs);
+    }
 }
