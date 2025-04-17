@@ -7,6 +7,8 @@ namespace app\api\service\server;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
+use app\api\model\record\CheckinOther;
+use app\api\model\record\CheckinRecord;
 use app\api\model\view\LedgerRoom;
 use app\api\service\BaseService;
 use app\api\service\fee\ElectricService;
@@ -18,6 +20,8 @@ class TaskService extends BaseService
     protected $feePeriodModel;
     protected $feeLedgerModel;
     protected $ledgerRoomModel;
+    protected $checkinModel;
+    protected $checkinOther;
 
     public function __construct()
     {
@@ -25,8 +29,16 @@ class TaskService extends BaseService
         $this->feePeriodModel = new FeePeriod();
         $this->feeLedgerModel = new FeeLedger();
         $this->ledgerRoomModel = new LedgerRoom();
+        $this->checkinModel = new CheckinRecord();
+        $this->checkinOther = new CheckinOther();
     }
 
+    /**
+     * 自动计算电费
+     * @param string $orgId
+     * @return true
+     * DateTime: 2025/4/17 22:32
+     */
     public function autoCal(string $orgId)
     {
         $list = $this->ledgerRoomModel
@@ -60,6 +72,37 @@ class TaskService extends BaseService
         }
         //更新已处理电费
         $this->actionModel->saveAll($upIds);
+
+        return true;
+    }
+
+    /**
+     * 清除过期预约
+     * @return true
+     * DateTime: 2025/4/18 00:06
+     */
+    public function clearCheckin()
+    {
+        $dateStr = date('Y-m-d 00:00:00');
+        $list = $this->checkinModel
+            ->alias('cr')
+            ->join('dor_checkin_other co', 'co.CHECKIN_ID=cr.id')
+            ->where('cr.STATE', '=', 'WAIT_CHECKIN')
+            ->where('co.FIELD_NAME','=','PRE_CHECKIN_DATE')
+            ->where('co.FIELD_VALUE','<', $dateStr)
+            ->select();
+
+        if (!empty($list)) {
+            $list = collection($list)->toArray();
+            $upIds = [];
+            foreach ($list as $val) {
+                $upIds[] = [
+                    'ID' => $val['ID'],
+                    'STATE' => 'DONE',
+                ];
+            }
+            $this->checkinModel->saveAll($upIds);
+        }
 
         return true;
     }

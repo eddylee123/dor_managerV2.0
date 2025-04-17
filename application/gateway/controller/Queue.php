@@ -13,8 +13,6 @@ class Queue
      */
     public static function onWorkerStart($worker)
     {
-        //订阅队列
-        (new OrderMq())->consumer();
     }
 
     /**

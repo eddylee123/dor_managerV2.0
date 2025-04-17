@@ -35,6 +35,7 @@ class CheckinValidate extends Validate
         'TEL' => 'require|max:11',
         'SEX' => 'require|max:1',
         'ADDRESS' => 'require|max:255',
+        'CHECK_IDS' => 'require|array',
     ];
 
     /**
@@ -74,6 +75,8 @@ class CheckinValidate extends Validate
         'SEX.max'     => '性别不能超过1个字符',
         'ADDRESS.require' => '地址必须',
         'ADDRESS.max'     => '地址不能超过255个字符',
+        'CHECK_IDS.require' => '数据ID必须',
+        'CHECK_IDS.array'     => '数据ID格式错误',
     ];
 
     /**
@@ -90,7 +93,7 @@ class CheckinValidate extends Validate
         'add_temp' => ['ROOM_ID','BED_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','USERNAME','ID_CARD','TEL','SEX','REMARK'],
         'edit' => ['ID','ROOM_ID','BED_ID','PERSON_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','REMARK'],
         'apply' => ['ROOM_ID','BED_ID','ASSIGN_KEYS','CHECKIN_REASON','APPLY_ID'],
-
+        'cancel' => ['CHECK_IDS','STATE']
     ];
 
 

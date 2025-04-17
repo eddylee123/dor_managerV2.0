@@ -196,4 +196,20 @@ class Checkin extends BaseController
 
         app_response(200, $rs);
     }
+
+    /**
+     * 批量更新状态
+     * DateTime: 2025/4/17 22:24
+     */
+    public function modify()
+    {
+        $validate = new CheckinValidate();
+        $result = $validate->scene('cancel')->check($this->Data);
+        if (!$result) {
+            app_exception($validate->getError());
+        }
+        $rs = CheckinService::instance()->modifyCheckin($this->Data['CHECK_IDS'], ['STATE'=>$this->Data['STATE']]);
+
+        app_response(200, $rs);
+    }
 }

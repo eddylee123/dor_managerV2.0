@@ -28,5 +28,8 @@ class CheckinRecord Extends Model
         'CHECKIN' => '已入住',
         'WAIT_CHECKOUT' => '待退宿',
         'CHECKOUT' => '已退宿',
+        'WAIT_CHANGE' => '待换宿',
+        'CANCEL' => '取消',
+        'DONE' => '结束',
     ];
 }

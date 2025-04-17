@@ -2,9 +2,10 @@
 
 namespace app\gateway\controller;
 
-use app\api\service\app_order\OrderService;
-use Workerman\Lib\Timer;
 
+
+use app\api\service\server\TaskService;
+use Workerman\Crontab\Crontab;
 
 class Events
 {
@@ -14,11 +15,12 @@ class Events
      */
     public static function onWorkerStart($worker)
     {
-        //订单清空
-        $orderSer = new OrderService();
-        Timer::add(3600, function () use ($orderSer){
-            $orderSer->clearOrder();
+        //清除过期预约
+        $task = new TaskService();
+        $crontab = new Crontab('0 1 0 * *', function () use ($task) {
+            $task->clearCheckin();
         });
+        $crontab->destroy();
     }
 
     /**

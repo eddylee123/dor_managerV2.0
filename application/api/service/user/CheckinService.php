@@ -10,6 +10,7 @@ use app\api\model\config\SubsidyConfig;
 use app\api\model\fee\Action;
 use app\api\model\place\Place;
 use app\api\model\place\PlaceProp;
+use app\api\model\record\CheckinOther;
 use app\api\model\record\CheckinRecord;
 use app\api\model\record\Visitor;
 use app\api\model\view\LedgerRoom;
@@ -32,6 +33,7 @@ class CheckinService extends BaseService
     protected $visitorModel;
     protected $actionModel;
     protected $ledgerRoomModel;
+    protected $checkinOther;
 
     public function __construct()
     {
@@ -46,68 +48,106 @@ class CheckinService extends BaseService
         $this->visitorModel = new Visitor();
         $this->actionModel = new Action();
         $this->ledgerRoomModel = new LedgerRoom();
+        $this->checkinOther = new CheckinOther();
 
     }
 
     public function totalCheck(string $orgId)
     {
+        $outData = [];
         $start = date('Y-m-d');
         $end = date('Y-m-d 23:59:59');
+        //待入住、待退宿、待换房
+        $waitObj = $this->checkinModel
+            ->where('ORG_ID', $orgId)
+            ->whereIn('STATE',['WAIT_CHECKIN','WAIT_CHECKOUT','WAIT_CHANGE'])
+            ->group('STATE')
+            ->column('COUNT(*) cnt','STATE');
+        //入住、换房
+        $subQuery = $this->checkinModel
+            ->field("IF(CHECK_ID='','checkin','change') cnt_check")
+            ->where('ORG_ID', $orgId)
+            ->where('STATE','CHECKIN')
+            ->whereBetween('CHECKIN_DATE', [$start, $end])
+            ->buildSql();
+        $subObj = Db::table($subQuery, 't')
+            ->alias('a')
+            ->group('a.cnt_check')
+            ->column("COUNT(*) cnt", "cnt_check");
 
-        $data = [];
-        $data['CHECKOUT'] = $this->checkinModel
-            ->alias('cr')
-            ->join('dor_place p', 'p.ID=cr.BED_ID')
-            ->where('cr.ORG_ID', $orgId)
-            ->whereBetween('cr.CHECKOUT_DATE', [$start, $end])
+        $outData['WAIT_IN'] = Arr::get($waitObj,'WAIT_CHECKIN',0);
+        $outData['WAIT_OUT'] = Arr::get($waitObj,'WAIT_CHECKOUT',0);
+        $outData['WAIT_CHANGE'] = Arr::get($waitObj,'WAIT_CHANGE',0);
+        $outData['CNT_IN'] = Arr::get($subObj,'checkin',0);
+        $outData['CNT_CHANGE'] = Arr::get($subObj,'change',0);
+        //退宿
+        $outData['CNT_OUT'] = $this->checkinModel
+            ->where('ORG_ID', $orgId)
+            ->where('STATE','CHECKOUT')
+            ->whereBetween('CHECKOUT_DATE', [$start, $end])
             ->count();
 
-        $data['WAIT_CHECKOUT'] = $this->checkinModel
-            ->alias('cr')
-            ->join('dor_place p', 'p.ID=cr.BED_ID')
-            ->where('cr.ORG_ID', $orgId)
-            ->where('cr.STATE', 'WAIT_CHECKOUT')
-            ->count();
-
-        $data['CHECKIN'] = $this->checkinModel
-            ->alias('cr')
-            ->join('dor_place p', 'p.ID=cr.BED_ID')
-            ->where('cr.ORG_ID', $orgId)
-            ->whereBetween('cr.CHECKIN_DATE', [$start, $end])
-            ->count();
-
-        $data['ROOM_NUM'] = $this->placeModel
-             ->where('ORG_ID', $orgId)
-             ->where('TYPE','ROOM')
-             ->whereIn('LINK_TYPE','4')
-             ->whereIn('STATUS', ['EMPTY','VACANT'])
-             ->count();
-
-        //已住未住床位
-        $sql = "SELECT 
-            SUM(CASE WHEN BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 入住人数,
-            SUM(CASE WHEN BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 剩余床位
-            FROM (
-            SELECT a.*,b.* FROM (
-            SELECT p.ID,p.NO
-            FROM dor_place p
-            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
-            WHERE pp.FIELD_VALUE IS NOT NULL
-            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a 
-            LEFT JOIN (
-            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr 
-            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID 
-            WHERE pr.A_ID IS NOT NULL
-            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}') b ON a.ID = b.A_ID 
-            WHERE b.A_ID IS NOT NULL) c ";
-
-        $list = Db::query($sql);
-        $info = reset($list);
-        $data['BED_NUM'] = $info['剩余床位'] ?? 0;
-        $data['CHECKING'] = $info['入住人数'] ?? 0;
-
-        return $data;
+        return $outData;
     }
+//    public function totalCheck_bak(string $orgId)
+//    {
+//        $start = date('Y-m-d');
+//        $end = date('Y-m-d 23:59:59');
+//
+//        $data = [];
+//        $data['CHECKOUT'] = $this->checkinModel
+//            ->alias('cr')
+//            ->join('dor_place p', 'p.ID=cr.BED_ID')
+//            ->where('cr.ORG_ID', $orgId)
+//            ->whereBetween('cr.CHECKOUT_DATE', [$start, $end])
+//            ->count();
+//
+//        $data['WAIT_CHECKOUT'] = $this->checkinModel
+//            ->alias('cr')
+//            ->join('dor_place p', 'p.ID=cr.BED_ID')
+//            ->where('cr.ORG_ID', $orgId)
+//            ->where('cr.STATE', 'WAIT_CHECKOUT')
+//            ->count();
+//
+//        $data['CHECKIN'] = $this->checkinModel
+//            ->alias('cr')
+//            ->join('dor_place p', 'p.ID=cr.BED_ID')
+//            ->where('cr.ORG_ID', $orgId)
+//            ->whereBetween('cr.CHECKIN_DATE', [$start, $end])
+//            ->count();
+//
+//        $data['ROOM_NUM'] = $this->placeModel
+//             ->where('ORG_ID', $orgId)
+//             ->where('TYPE','ROOM')
+//             ->whereIn('LINK_TYPE','4')
+//             ->whereIn('STATUS', ['EMPTY','VACANT'])
+//             ->count();
+//
+//        //已住未住床位
+//        $sql = "SELECT
+//            SUM(CASE WHEN BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 入住人数,
+//            SUM(CASE WHEN BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 剩余床位
+//            FROM (
+//            SELECT a.*,b.* FROM (
+//            SELECT p.ID,p.NO
+//            FROM dor_place p
+//            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
+//            WHERE pp.FIELD_VALUE IS NOT NULL
+//            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a
+//            LEFT JOIN (
+//            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr
+//            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID
+//            WHERE pr.A_ID IS NOT NULL
+//            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}') b ON a.ID = b.A_ID
+//            WHERE b.A_ID IS NOT NULL) c ";
+//
+//        $list = Db::query($sql);
+//        $info = reset($list);
+//        $data['BED_NUM'] = $info['剩余床位'] ?? 0;
+//        $data['CHECKING'] = $info['入住人数'] ?? 0;
+//
+//        return $data;
+//    }
 
     public function lists(string $orgId, array $param)
     {
@@ -224,6 +264,10 @@ class CheckinService extends BaseService
                 ->find();
         }
         $info['PERSON_ID'] = '';
+        //其他信息
+        $info['OTHER'] = $this->checkinOther
+            ->where('CHECK_ID', $checkId)
+            ->field('FIELD_VALUE','FIELD_NAME');
 
         return $info;
     }
@@ -940,6 +984,19 @@ class CheckinService extends BaseService
         }
 
         return $eleRange;
+    }
+
+    public function modifyCheckin($checkIds, $param)
+    {
+        $data = array_map(function ($checkId) use ($param) {
+            return array_merge(['ID'=>$checkId], $param);
+        }, $checkIds);
+
+        $rs = $this->checkinModel->saveAll($data);
+        if ($rs === false) {
+            app_exception('操作失败');
+        }
+        return ['msg'=>'success'];
     }
 
 }
