@@ -29,6 +29,17 @@ class Checkin extends BaseController
         app_response(200, $rs);
     }
 
+    /**
+     * 房间统计
+     * DateTime: 2024-03-14 10:28
+     */
+    public function totalRoom()
+    {
+        $rs = CheckinService::instance()->totalRoom($this->OrgId);
+
+        app_response(200, $rs);
+    }
+
 
     /**
      * 入住列表

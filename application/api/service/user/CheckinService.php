@@ -89,65 +89,51 @@ class CheckinService extends BaseService
 
         return $outData;
     }
-//    public function totalCheck_bak(string $orgId)
-//    {
-//        $start = date('Y-m-d');
-//        $end = date('Y-m-d 23:59:59');
-//
-//        $data = [];
-//        $data['CHECKOUT'] = $this->checkinModel
-//            ->alias('cr')
-//            ->join('dor_place p', 'p.ID=cr.BED_ID')
-//            ->where('cr.ORG_ID', $orgId)
-//            ->whereBetween('cr.CHECKOUT_DATE', [$start, $end])
-//            ->count();
-//
-//        $data['WAIT_CHECKOUT'] = $this->checkinModel
-//            ->alias('cr')
-//            ->join('dor_place p', 'p.ID=cr.BED_ID')
-//            ->where('cr.ORG_ID', $orgId)
-//            ->where('cr.STATE', 'WAIT_CHECKOUT')
-//            ->count();
-//
-//        $data['CHECKIN'] = $this->checkinModel
-//            ->alias('cr')
-//            ->join('dor_place p', 'p.ID=cr.BED_ID')
-//            ->where('cr.ORG_ID', $orgId)
-//            ->whereBetween('cr.CHECKIN_DATE', [$start, $end])
-//            ->count();
-//
-//        $data['ROOM_NUM'] = $this->placeModel
-//             ->where('ORG_ID', $orgId)
-//             ->where('TYPE','ROOM')
-//             ->whereIn('LINK_TYPE','4')
-//             ->whereIn('STATUS', ['EMPTY','VACANT'])
-//             ->count();
-//
-//        //已住未住床位
-//        $sql = "SELECT
-//            SUM(CASE WHEN BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 入住人数,
-//            SUM(CASE WHEN BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 剩余床位
-//            FROM (
-//            SELECT a.*,b.* FROM (
-//            SELECT p.ID,p.NO
-//            FROM dor_place p
-//            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
-//            WHERE pp.FIELD_VALUE IS NOT NULL
-//            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a
-//            LEFT JOIN (
-//            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr
-//            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID
-//            WHERE pr.A_ID IS NOT NULL
-//            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}') b ON a.ID = b.A_ID
-//            WHERE b.A_ID IS NOT NULL) c ";
-//
-//        $list = Db::query($sql);
-//        $info = reset($list);
-//        $data['BED_NUM'] = $info['剩余床位'] ?? 0;
-//        $data['CHECKING'] = $info['入住人数'] ?? 0;
-//
-//        return $data;
-//    }
+
+    /**
+     * 统计房间信息
+     * @param string $orgId
+     * @return mixed
+     * DateTime: 2025/4/19 15:20
+     */
+    public function totalRoom(string $orgId)
+    {
+        $sqlRoom = "SELECT 
+            SUM(CASE WHEN STATUS IS NOT NULL then 1 else 0 end) 总房数,
+            SUM(CASE WHEN STATUS = 'VACANT' then 1 else 0 end) 未住满,
+            SUM(CASE WHEN STATUS = 'EMPTY' then 1 else 0 end) 空房数,
+            SUM(CASE WHEN STATUS = 'EMPTY' AND LINK_TYPE=4 then 1 else 0 end) 空招待房数
+            FROM dor_place p
+            WHERE p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL";
+
+        $sqlBed = "SELECT
+            SUM(CASE WHEN BP_TYPE <> 'MISC' then 1 else 0 end) 总床位数,
+            SUM(CASE WHEN BP_STATUS = 'USED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 入住人数,
+            SUM(CASE WHEN BP_STATUS = 'UNUSED' AND BP_TYPE <> 'MISC' then 1 else 0 end) 空床位数
+            FROM (
+            SELECT a.*,b.* FROM (
+            SELECT p.ID,p.NO
+            FROM dor_place p
+            LEFT JOIN dor_place_prop pp ON p.NO = pp.FIELD_NAME
+            WHERE pp.FIELD_VALUE IS NOT NULL
+            AND p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a
+            LEFT JOIN (
+            SELECT pr.A_ID,bp.NO BP_NO,pr.B_ID,bp.STATUS BP_STATUS,bp.LINK_TYPE BP_TYPE FROM dor_place_relation pr
+            LEFT JOIN dor_place bp ON pr.B_ID=bp.ID
+            WHERE pr.A_ID IS NOT NULL
+            AND bp.TYPE='BED' AND bp.ORG_ID='{$orgId}') b ON a.ID = b.A_ID
+            WHERE b.A_ID IS NOT NULL) c ";
+
+        $sqlBuild = "SELECT COUNT(*) 总栋数 FROM (
+            SELECT DISTINCT HOUSE_TYPE FROM dor_place p 
+            WHERE p.TYPE='ROOM' AND p.ORG_ID='{$orgId}' AND DELETE_TIME IS NULL) a;";
+
+        $roomObj = Db::query($sqlRoom);
+        $bedObj = Db::query($sqlBed);
+        $buildObj = Db::query($sqlBuild);
+
+        return array_merge($roomObj[0], $bedObj[0], $buildObj[0]);
+    }
 
     public function lists(string $orgId, array $param)
     {
