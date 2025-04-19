@@ -32,6 +32,7 @@ class Conf extends BaseController
             "ROOM_TYPE" => $this->configModel->getConf($this->OrgId,"ROOM_TYPE"),
             "HOUSE_TYPE" => $this->configModel->getConf($this->OrgId,"HOUSE_TYPE"),
             "BED_TYPE" => $this->configModel->getConf($this->OrgId,"BED_TYPE"),
+            "ROOM_LIST" => $this->configModel->getConf($this->OrgId,"ROOM_LIST"),
         ];
 
         app_response(200, $data);
