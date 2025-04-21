@@ -21,7 +21,7 @@ class NormalValidate extends Validate
         'personType' => 'require|max:50',
         'beginTime' => 'require',
         'endTime' => 'require',
-        'status' => 'require|max:20',
+        'state' => 'require|max:20',
         'orgId' => 'require|number|max:11',
         'roomType' => 'require|max:20',
         'remark' => 'max:100',
@@ -40,8 +40,8 @@ class NormalValidate extends Validate
         'beginTime.require' => '入住时间必须',
         'endTime.require' => '退宿时间必须',
         'remark.max'     => '备注不能超过100个字符',
-        'status.require' => '状态必须',
-        'status.max'     => '状态不能超过20个字符',
+        'state.require' => '状态必须',
+        'state.max'     => '状态不能超过20个字符',
         'roomType.require' => '房间类型必须',
         'roomType.max'     => '房间类型不能超过20个字符',
         'orgId.require' => '基地必须',
@@ -59,7 +59,7 @@ class NormalValidate extends Validate
      * 验证场景
      */
     protected $scene = [
-        'add' => ['empNo','beginTime','orgId'],
+        'add' => ['empNo','beginTime','orgId','state'],
         'valid_apply' => ['empNo']
     ];
 

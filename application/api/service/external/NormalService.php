@@ -37,17 +37,19 @@ class NormalService extends BaseService
         $this->check($param['empNo']);
 
         is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
-        is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
+
         $data = [
             'PERSON_ID' => $param['empNo'],
             'PRE_CHECKIN_DATE' => $param['beginTime'],
-            'PRE_CHECKOUT_DATE' => !empty($param['endTime']) ?
-                date('Y-m-d 23:59:59', strtotime($param['endTime'])) : null,
             'PERSON_TYPE' => 'BASE_PERSON',
-            'STATE' => 'WAIT_CHECKIN',
+            'state' => $param['state'] ?? 'WAIT_CHECKIN',
             'ORG_ID' => $param['orgId'],
             'REMARK' => $param['remark'],
         ];
+        if (!empty($param['endTime'])) {
+            is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
+            $data['PRE_CHECKOUT_DATE'] = date('Y-m-d 23:59:59', strtotime($param['endTime']));
+        }
 
         $rs = $this->checkinModel->allowField(true)->save($data);
         if ($rs === false) {
