@@ -4,9 +4,11 @@
 namespace app\api\service\external;
 
 
+use app\api\model\record\CheckinOther;
 use app\api\model\record\CheckinRecord;
 use app\api\model\record\Visitor;
 use app\api\service\BaseService;
+use app\constant\Sys;
 use think\Db;
 use think\Exception;
 
@@ -14,11 +16,13 @@ class NormalService extends BaseService
 {
     protected $checkinModel;
     protected $visitorModel;
+    protected $checkinOther;
 
     public function __construct()
     {
         $this->checkinModel = new CheckinRecord();
         $this->visitorModel = new Visitor();
+        $this->checkinOther = new CheckinOther();
     }
 
     public function isCheckin(string $empNo)
@@ -33,22 +37,18 @@ class NormalService extends BaseService
 
     public function toCheckin(array $param)
     {
-        is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
         //申请判断
         $this->check($param['empNo']);
 
         $data = [
             'PERSON_ID' => $param['empNo'],
-            'PRE_CHECKIN_DATE' => $param['beginTime'],
+            'PRE_CHECKIN_DATE' => datetime($param['beginTime'] / 1000),
+            'PRE_CHECKOUT_DATE' => isset($param['endTime']) ? date('Y-m-d 23:59:59', $param['endTime'] / 1000) : null,
             'PERSON_TYPE' => 'BASE_PERSON',
             'STATE' => $param['state'] ?? 'WAIT_CHECKIN',
             'ORG_ID' => $param['orgId'],
             'REMARK' => $param['remark'],
         ];
-        if (!empty($param['endTime'])) {
-            is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
-            $data['PRE_CHECKOUT_DATE'] = date('Y-m-d 23:59:59', strtotime($param['endTime']));
-        }
 
         $rs = $this->checkinModel->allowField(true)->save($data);
 
@@ -70,26 +70,24 @@ class NormalService extends BaseService
         Db::startTrans();
         $data = [];
         try {
-            $other = $param['personType'] == 'BASE_PERSON' ? $param['baseData'] : $param['tempData'];
-
-            foreach ($other as $item) {
+            foreach ($param['tableData'] as $item) {
 //            $this->check($item['empNo']);
 
                 if ($param['personType'] == 'TEMP_PERSON') {
                     //访客
                     //写入访客信息
                     $visitData = [
-                        'USERNAME' => $item['textField_m99jrqbh'],
-                        'ID_CARD' => $item['textField_m99jrqbg'],
-                        'TEL' => $item['textField_m99jrqbj'],
-                        'SEX' => $item['selectField_m99jrqbi'],
-                        'ADDRESS' => $item['textField_m99jrqbq'],
-                        'SOURCE' => $item['textField_m99jrqbk'],
+                        'USERNAME' => $item['username'],
+                        'ID_CARD' => $item['idCard'],
+                        'TEL' => $item['tel'],
+                        'SEX' => $item['sex'],
+                        'ADDRESS' => $item['address'],
+                        'SOURCE' => $item['source'],
                         'CREATE_TIME' => date('Y-m-d H:i:s'),
                     ];
                     //是否存在旧记录
                     $visitInfo = $this->visitorModel
-                        ->where('ID_CARD', $item['textField_m99jrqbg'])
+                        ->where('ID_CARD', $item['idCard'])
                         ->find();
                     if (!empty($visitInfo)) {
                         $rs1 = $visitInfo->save($visitData);
@@ -103,36 +101,45 @@ class NormalService extends BaseService
                     //访客
                     $data[] = [
                         'PERSON_ID' => $visitId,
-                        'CHECKIN_DATE' => datetime($item['dateField_m99jrqbl'] / 1000),
-                        'CHECKOUT_DATE' => isset($item['dateField_m99jrqbm']) ? date('Y-m-d 23:59:59', $item['dateField_m99jrqbm'] / 1000) : null,
+                        'PRE_CHECKIN_DATE' => datetime($item['beginTime'] / 1000),
+                        'PRE_CHECKOUT_DATE' => isset($item['endTime']) ? date('Y-m-d 23:59:59', $item['endTime'] / 1000) : null,
                         'PERSON_TYPE' => 'TEMP_PERSON',
                         'STATE' => 'WAIT_CHECKIN',
                         'ORG_ID' => $param['orgId'],
-//                        'ROOM_TYPE' => $item['selectField_m99jrqbo'],
+                        'REMARK' => $param['remark'],
                     ];
+                    if (empty($data)) {
+                        throw new Exception('住宿申请数据异常');
+                    }
+                    $rs = $this->checkinModel->saveAll($data);
+                    if ($rs === false) {
+                        throw new Exception('住宿申请失败');
+                    }
                 } else {
                     //员工
-                    $data[] = [
-                        'PERSON_ID' => $item['textField_m99jrqb6'] ?? '',
-                        'CHECKIN_DATE' => datetime($item['dateField_m99jrqbb'] / 1000),
-                        'CHECKOUT_DATE' => isset($item['dateField_m99jrqbc']) ? date('Y-m-d 23:59:59', $item['dateField_m99jrqbc'] / 1000) : null,
+                    $checkinData = [
+                        'PERSON_ID' => $item['empNo'] ?? '',
+                        'PRE_CHECKIN_DATE' => datetime($item['beginTime'] / 1000),
+                        'PRE_CHECKOUT_DATE' => isset($item['endTime']) ? date('Y-m-d 23:59:59', $item['endTime'] / 1000) : null,
                         'PERSON_TYPE' => 'BASE_PERSON',
                         'STATE' => 'WAIT_CHECKIN',
                         'ORG_ID' => $param['orgId'],
-//                        'ROOM_TYPE' => $item['selectField_m99jrqbf'] ?? '',
+                        'REMARK' => $param['remark'],
                     ];
+                    $checkId = $this->checkinModel->insertGetId($checkinData);
+
+                    $other = [];
+                    if (!$checkId) {
+                        $other[] = array_merge(['CHECKIN_ID'=>$checkId],
+                            $this->getOtherField('roomType', $item['roomType']));
+                    }
+                    $rsO = $this->checkinOther->saveAll($other);
+                    if ($rsO === false) {
+                        throw new Exception('住宿详情新增失败');
+                    }
                 }
-
-
             }
 
-            if (empty($data)) {
-                throw new Exception('住宿申请数据异常');
-            }
-            $rs = $this->checkinModel->saveAll($data);
-            if ($rs === false) {
-                throw new Exception('住宿申请失败');
-            }
             Db::commit();
             return true;
         } catch (Exception $e) {
@@ -141,6 +148,19 @@ class NormalService extends BaseService
         }
 
         return true;
+    }
+
+    protected function getOtherField($field, $value)
+    {
+        $fieldMap = Sys::OtherFieldMap;
+        $row =  $fieldMap[$field] ?? [
+            'SHOW_NAME' => '',
+            'FIELD_NAME' => '',
+            'FIELD_VALUE' => '',
+        ];
+        $row['FIELD_VALUE'] = $value;
+
+        return $row;
     }
 
     public function toCheckout(array $param)

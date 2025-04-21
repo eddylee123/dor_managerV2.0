@@ -12,4 +12,12 @@ class Sys
     const RoomFeeLog = ['3','5','6','12','15'];
     //房间费用计算组
     const RoomFeeCal = ['1','2','3','5','6','12','15'];
+
+    const OtherFieldMap = [
+        'roomType' => [
+            'SHOW_NAME' => '入住房间类型',
+            'FIELD_NAME' => 'ROOM_TYPE',
+            'FIELD_VALUE' => ''
+        ],
+    ];
 }
