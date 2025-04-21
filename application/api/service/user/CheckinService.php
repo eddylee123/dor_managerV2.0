@@ -164,13 +164,17 @@ class CheckinService extends BaseService
             $visitIds =  $this->visitorModel
                 ->where('ID_CARD', 'like', '%'.$param['IDCARD'].'%')
                 ->column('ID');
-            $object->whereIn("PERSON_ID", array_values($visitIds));
+            if (!empty($visitIds)) {
+                $object->whereIn("PERSON_ID", array_values($visitIds));
+            }
         }
         if (!empty($param['USERNAME'])) {
             $visitIds =  $this->visitorModel
                 ->where('USERNAME', 'like', '%'.$param['USERNAME'].'%')
                 ->column('ID');
-            $object->whereIn("PERSON_ID", array_values($visitIds));
+            if (!empty($visitIds)) {
+                $object->whereIn("PERSON_ID", array_values($visitIds));
+            }
         }
         if (!empty($param['ROOM_NAME'])) {
             $roomIds = $this->placeModel
@@ -191,17 +195,15 @@ class CheckinService extends BaseService
             ->join('dor_place_prop pp', 'pp.FIELD_NAME=p.NO', 'left')
             ->whereIn('p.ID', $roomIds)
             ->column('p.ID,p.NAME,p.LINK_TYPE,pp.FIELD_VALUE', 'p.ID');
-
-        //房间当前使用钥匙数
-//        $keyList = $this->checkinModel
-//            ->whereIn('ROOM_ID', $roomIds)
-//            ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
-//            ->group('ROOM_ID')
-//            ->column('sum(ASSIGN_KEYS) SUM_KEYS', 'ROOM_ID');
+        $bedIds = array_column($list['data'], 'BED_ID');
+        $bedList = $this->placeModel
+            ->alias('p')
+            ->whereIn('p.ID', $bedIds)
+            ->column('p.NAME', 'p.ID');
 
         foreach ($list['data'] as &$v) {
             if (is_numeric($v['PERSON_ID'])) {
-                $emp = $emp = $this->getVisitor($v['PERSON_ID']);
+                $emp = $this->getVisitor($v['PERSON_ID']);
                 $v['PERSON_ID'] = '';
             } else {
                 $emp = $this->getEmpCache($v['PERSON_ID']);
@@ -211,9 +213,12 @@ class CheckinService extends BaseService
             $v['TEL'] = $emp['phone'] ?? '';
             $v['IDCARD'] = $emp['idCard'] ?? '';
             $v['DEPT_NAME'] = $emp['deptName'] ?? '';
+            $v['LEVEL'] = $emp['sequenceName'] ?? '';
+            $v['SEX'] = $emp['SEX'] ?? '';
 
             $roomInfo = $roomList[$v['ROOM_ID']] ?? [];
             $v['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
+            $v['BED_NAME'] = $bedList[$v['BED_ID']] ?? '';
 
             $v['ROOM_TYPE'] = '';
             if (isset($roomInfo['LINK_TYPE'])) {
