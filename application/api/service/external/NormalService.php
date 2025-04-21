@@ -34,40 +34,24 @@ class NormalService extends BaseService
     public function toCheckin(array $param)
     {
         is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
-        if ($param['state']  == 'WAIT_CHANGE') {
-            //换宿处理
-            $check = $this->checkinModel
-                ->where('PERSON_ID',$param['empNo'])
-                ->where('STATE','CHECKIN')
-                ->find();
-            if (empty($check)) {
-                app_exception('入住信息异常');
-            }
-            $data = [
-                'STATE' => 'WAIT_CHANGE',
-                'PRE_CHECKIN_DATE' => $param['beginTime'],
-            ];
-            $rs = $check->save($data);
+        //申请判断
+        $this->check($param['empNo']);
 
-        } else {
-            //申请判断
-            $this->check($param['empNo']);
-
-            $data = [
-                'PERSON_ID' => $param['empNo'],
-                'PRE_CHECKIN_DATE' => $param['beginTime'],
-                'PERSON_TYPE' => 'BASE_PERSON',
-                'STATE' => $param['state'] ?? 'WAIT_CHECKIN',
-                'ORG_ID' => $param['orgId'],
-                'REMARK' => $param['remark'],
-            ];
-            if (!empty($param['endTime'])) {
-                is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
-                $data['PRE_CHECKOUT_DATE'] = date('Y-m-d 23:59:59', strtotime($param['endTime']));
-            }
-
-            $rs = $this->checkinModel->allowField(true)->save($data);
+        $data = [
+            'PERSON_ID' => $param['empNo'],
+            'PRE_CHECKIN_DATE' => $param['beginTime'],
+            'PERSON_TYPE' => 'BASE_PERSON',
+            'STATE' => $param['state'] ?? 'WAIT_CHECKIN',
+            'ORG_ID' => $param['orgId'],
+            'REMARK' => $param['remark'],
+        ];
+        if (!empty($param['endTime'])) {
+            is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
+            $data['PRE_CHECKOUT_DATE'] = date('Y-m-d 23:59:59', strtotime($param['endTime']));
         }
+
+        $rs = $this->checkinModel->allowField(true)->save($data);
+
         if ($rs === false) {
             app_exception('处理失败');
         }
@@ -206,7 +190,13 @@ class NormalService extends BaseService
         if (empty($info)) {
             app_exception('入住信息异常');
         }
-        $rs = $info->save(['STATE'=>$param['state']]);
+        is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
+        $data = [
+            'STATE' => $param['state'],
+            'REMARK' => $param['remark'],
+            'PRE_CHECKIN_DATE' => $param['beginTime'],
+        ];
+        $rs = $info->save($data);
         if ($rs === false) {
             app_exception('更新异常');
         }

@@ -103,8 +103,10 @@ class Normal extends BaseController
     public function updateCheckin()
     {
         $param = $this->Data;
-        if (empty($param['empNo'])) {
-            app_exception('工号不能为空');
+        $validate = new NormalValidate();
+        $result = $validate->scene('update')->check($param);
+        if (!$result) {
+            app_exception($validate->getError());
         }
 
         $rs = NormalService::instance()->updateCheckin($param);
