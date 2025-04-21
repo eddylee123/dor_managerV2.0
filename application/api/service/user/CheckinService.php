@@ -166,6 +166,12 @@ class CheckinService extends BaseService
                 ->column('ID');
             $object->whereIn("PERSON_ID", array_values($visitIds));
         }
+        if (!empty($param['USERNAME'])) {
+            $visitIds =  $this->visitorModel
+                ->where('USERNAME', 'like', '%'.$param['USERNAME'].'%')
+                ->column('ID');
+            $object->whereIn("PERSON_ID", array_values($visitIds));
+        }
         if (!empty($param['ROOM_NAME'])) {
             $roomIds = $this->placeModel
                 ->where('TYPE', 'ROOM')
