@@ -113,7 +113,7 @@ class NormalService extends BaseService
                         throw new Exception('住宿申请失败');
                     }
                     $otherBase = ['CHECKIN_ID' => $checkId];
-                    $other[] = array_merge($otherBase,$this->getOtherField('amount', $param['amount']));
+                    $other[] = array_merge($otherBase,$this->getOtherField('amount', $param['amount'] * 100));
                     $other[] = array_merge($otherBase,$this->getOtherField('isPaper', $param['isPaper']));
                     $other[] = array_merge($otherBase,$this->getOtherField('fiRemark', $param['fiRemark']));
                 } else {
