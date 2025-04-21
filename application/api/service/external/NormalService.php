@@ -40,8 +40,8 @@ class NormalService extends BaseService
         is_numeric($param['endTime']) && $param['endTime'] = datetime($param['endTime'] / 1000);
         $data = [
             'PERSON_ID' => $param['empNo'],
-            'CHECKIN_DATE' => $param['beginTime'],
-            'CHECKOUT_DATE' => !empty($param['endTime']) ?
+            'PRE_CHECKIN_DATE' => $param['beginTime'],
+            'PRE_CHECKOUT_DATE' => !empty($param['endTime']) ?
                 date('Y-m-d 23:59:59', strtotime($param['endTime'])) : null,
             'PERSON_TYPE' => 'BASE_PERSON',
             'STATE' => 'WAIT_CHECKIN',
