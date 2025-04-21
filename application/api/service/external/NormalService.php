@@ -68,7 +68,7 @@ class NormalService extends BaseService
     public function toCheckinMulti(array $param)
     {
         Db::startTrans();
-        $data = [];
+        $other = [];
         try {
             foreach ($param['tableData'] as $item) {
 //            $this->check($item['empNo']);
@@ -81,8 +81,8 @@ class NormalService extends BaseService
                         'ID_CARD' => $item['idCard'],
                         'TEL' => $item['tel'],
                         'SEX' => $item['sex'],
-                        'ADDRESS' => $item['address'],
-                        'SOURCE' => $item['source'],
+                        'ADDRESS' => $item['address'] ?? '',
+                        'SOURCE' => $item['source'] ?? '',
                         'CREATE_TIME' => date('Y-m-d H:i:s'),
                     ];
                     //是否存在旧记录
@@ -99,7 +99,7 @@ class NormalService extends BaseService
                         $visitId = $this->visitorModel->insertGetId($visitData);
                     }
                     //访客
-                    $data[] = [
+                    $checkinData = [
                         'PERSON_ID' => $visitId,
                         'PRE_CHECKIN_DATE' => datetime($item['beginTime'] / 1000),
                         'PRE_CHECKOUT_DATE' => isset($item['endTime']) ? date('Y-m-d 23:59:59', $item['endTime'] / 1000) : null,
@@ -108,13 +108,14 @@ class NormalService extends BaseService
                         'ORG_ID' => $param['orgId'],
                         'REMARK' => $param['remark'],
                     ];
-                    if (empty($data)) {
-                        throw new Exception('住宿申请数据异常');
-                    }
-                    $rs = $this->checkinModel->saveAll($data);
-                    if ($rs === false) {
+                    $checkId = $this->checkinModel->insertGetId($checkinData);
+                    if (!$checkId) {
                         throw new Exception('住宿申请失败');
                     }
+                    $otherBase = ['CHECKIN_ID' => $checkId];
+                    $other[] = array_merge($otherBase,$this->getOtherField('amount', $param['amount']));
+                    $other[] = array_merge($otherBase,$this->getOtherField('isPaper', $param['isPaper']));
+                    $other[] = array_merge($otherBase,$this->getOtherField('fiRemark', $param['fiRemark']));
                 } else {
                     //员工
                     $checkinData = [
@@ -127,19 +128,17 @@ class NormalService extends BaseService
                         'REMARK' => $param['remark'],
                     ];
                     $checkId = $this->checkinModel->insertGetId($checkinData);
-
-                    $other = [];
                     if (!$checkId) {
-                        $other[] = array_merge(['CHECKIN_ID'=>$checkId],
-                            $this->getOtherField('roomType', $item['roomType']));
+                        throw new Exception('住宿申请失败');
                     }
-                    $rsO = $this->checkinOther->saveAll($other);
-                    if ($rsO === false) {
-                        throw new Exception('住宿详情新增失败');
-                    }
+                    $other[] = array_merge(['CHECKIN_ID' => $checkId],
+                        $this->getOtherField('roomType', $param['roomType']));
                 }
             }
-
+            $rsO = $this->checkinOther->saveAll($other);
+            if ($rsO === false) {
+                throw new Exception('住宿详情新增失败');
+            }
             Db::commit();
             return true;
         } catch (Exception $e) {

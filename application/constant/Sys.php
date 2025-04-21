@@ -19,5 +19,20 @@ class Sys
             'FIELD_NAME' => 'ROOM_TYPE',
             'FIELD_VALUE' => ''
         ],
+        'amount' => [
+            'SHOW_NAME' => '收取金额',
+            'FIELD_NAME' => 'AMOUNT',
+            'FIELD_VALUE' => ''
+        ],
+        'isPaper' => [
+            'SHOW_NAME' => '是否开票',
+            'FIELD_NAME' => 'IS_PAPER',
+            'FIELD_VALUE' => ''
+        ],
+        'fiRemark' => [
+            'SHOW_NAME' => '财务备注',
+            'FIELD_NAME' => 'FI_REMARK',
+            'FIELD_VALUE' => ''
+        ],
     ];
 }
