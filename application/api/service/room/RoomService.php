@@ -46,7 +46,14 @@ class RoomService extends BaseService
             $object->where("LINK_TYPE", $param['LINK_TYPE']);
         }
         if (!empty($param['HOUSE_TYPE'])) {
+            $param['HOUSE_TYPE'] = substr($param['HOUSE_TYPE'], 0, 1);
             $object->where("HOUSE_TYPE", $param['HOUSE_TYPE']);
+        }
+        if (!empty($param['FLOOR'])) {
+            $propArr = $this->placePropModel
+                ->where("json_extract(FIELD_VALUE, '$.FLOOR') = '{$param['FLOOR']}'")
+                ->column('FIELD_NAME');
+            $object->whereIn("NO", $propArr);
         }
         if (!empty($param['STATUS'])) {
             $object->where("STATUS", $param['STATUS']);

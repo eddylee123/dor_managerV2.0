@@ -251,8 +251,13 @@ class CheckinService extends BaseService
             ->alias('p')
             ->where('p.ID', $info['ROOM_ID'])
             ->value('p.ID,p.NAME,p.LINK_TYPE');
+        $bedName = $this->placeModel
+            ->alias('p')
+            ->where('p.ID', $info['BED_ID'])
+            ->value('p.NAME');
 
         $info['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
+        $info['BED_NAME'] = $bedName ?? '';
         $info['ROOM_TYPE'] = $roomType[$roomInfo['LINK_TYPE']] ?? '';
         $info['VISITOR'] = '';
         if ($info['PERSON_TYPE'] == 'TEMP_PERSON') {
@@ -263,8 +268,8 @@ class CheckinService extends BaseService
         $info['PERSON_ID'] = '';
         //其他信息
         $info['OTHER'] = $this->checkinOther
-            ->where('CHECK_ID', $checkId)
-            ->field('FIELD_VALUE','FIELD_NAME');
+            ->where('CHECKIN_ID', $checkId)
+            ->column('FIELD_VALUE','FIELD_NAME');
 
         return $info;
     }
