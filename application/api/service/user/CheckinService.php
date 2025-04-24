@@ -247,10 +247,11 @@ class CheckinService extends BaseService
         }
 
         $roomType = $this->configModel->getConf($orgId, "ROOM_TYPE");
-        $roomInfo = $this->placeModel
+        $room = $this->placeModel
             ->alias('p')
             ->where('p.ID', $info['ROOM_ID'])
-            ->value('p.ID,p.NAME,p.LINK_TYPE');
+            ->field('p.ID,p.NAME,p.LINK_TYPE')
+            ->find();
         $bedName = $this->placeModel
             ->alias('p')
             ->where('p.ID', $info['BED_ID'])
@@ -270,9 +271,10 @@ class CheckinService extends BaseService
         $info['LEVEL'] = $emp['sequenceName'] ?? '';
         $info['SEX'] = $emp['SEX'] ?? '';
 
-        $info['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
+        $info['ROOM_NAME'] = $room['NAME'] ?? '';
         $info['BED_NAME'] = $bedName ?? '';
-        $info['ROOM_TYPE'] = $roomType[$roomInfo['LINK_TYPE']] ?? '';
+        $info['LINK_TYPE'] = $room['LINK_TYPE'] ?? '';
+        $info['ROOM_TYPE'] = $roomType[$room['LINK_TYPE']] ?? '';
         //其他信息
         $info['OTHER'] = $this->checkinOther
             ->where('CHECKIN_ID', $checkId)
@@ -521,8 +523,8 @@ class CheckinService extends BaseService
                 app_exception('超出最大钥匙数量');
             }
         }
-        $param['STATE'] = strtotime($param['CHECKIN_DATE']) > time() ? 'WAIT_CHECKIN' : 'CHECKIN';
-        $param['CHECKIN_DATE'] = date('Y-m-d H:i:s');
+        $param['STATE'] = 'CHECKIN';
+        $param['CHECKIN_DATE'] = date('Y-m-d 00:00:00', strtotime($param['CHECKIN_DATE']));
         $rs0 = $checkin->save($param);
         if (!$rs0) {
             throw new Exception('入住操作失败');
