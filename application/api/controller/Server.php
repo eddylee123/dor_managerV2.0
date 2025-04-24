@@ -1210,7 +1210,40 @@ class Server
         echo 'success'; exit();
     }
 
+    public function updateProp()
+    {
+        $list = $this->placePropModel->select();
+        $data = [];
+        $floorMap = [
+            '1' => '一楼',
+            '2' => '二楼',
+            '3' => '三楼',
+            '4' => '四楼',
+            '5' => '五楼',
+            '6' => '六楼',
+            '7' => '七楼',
+            '8' => '八楼',
+            '9' => '九楼',
+        ];
+        foreach ($list as $datum) {
+            $fileVal = json_decode($datum['FIELD_VALUE'], true);
+            if (!empty($fileVal)) {
+                $floor = substr($datum['FIELD_NAME'], 2, 1);
 
+                $data[] = [
+                    'ID' => $datum['ID'],
+                    'FIELD_VALUE' => json_encode(array_merge($fileVal, ['FLOOR'=>$floorMap[$floor]]), JSON_UNESCAPED_UNICODE)
+                ];
+            }
+        }
+        if (!empty($data)) {
+            $this->placePropModel->saveAll($data);
+        }
+
+        echo 'success';
+        exit();
+
+    }
 
 
 

@@ -256,16 +256,23 @@ class CheckinService extends BaseService
             ->where('p.ID', $info['BED_ID'])
             ->value('p.NAME');
 
+        if (is_numeric($info['PERSON_ID'])) {
+            $emp = $this->getVisitor($info['PERSON_ID']);
+            $info['PERSON_ID'] = '';
+        } else {
+            $emp = $this->getEmpCache($info['PERSON_ID']);
+        }
+
+        $info['NAME'] = $emp['name'] ?? '';
+        $info['TEL'] = $emp['phone'] ?? '';
+        $info['IDCARD'] = $emp['idCard'] ?? '';
+        $info['DEPT_NAME'] = $emp['deptName'] ?? '';
+        $info['LEVEL'] = $emp['sequenceName'] ?? '';
+        $info['SEX'] = $emp['SEX'] ?? '';
+
         $info['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
         $info['BED_NAME'] = $bedName ?? '';
         $info['ROOM_TYPE'] = $roomType[$roomInfo['LINK_TYPE']] ?? '';
-        $info['VISITOR'] = '';
-        if ($info['PERSON_TYPE'] == 'TEMP_PERSON') {
-            $info['VISITOR'] = $this->visitorModel
-                ->where('ID', $info['PERSON_ID'])
-                ->find();
-        }
-        $info['PERSON_ID'] = '';
         //其他信息
         $info['OTHER'] = $this->checkinOther
             ->where('CHECKIN_ID', $checkId)
