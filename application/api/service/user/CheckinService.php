@@ -872,7 +872,7 @@ class CheckinService extends BaseService
         if (empty($checkin)) {
             app_exception('系统数据异常');
         }
-        if (!in_array($checkin['STATE'], ['CHECKIN','WAIT_CHECKOUT'])) {
+        if (!in_array($checkin['STATE'], ['CHECKIN','WAIT_CHANGE','WAIT_CHECKOUT'])) {
             app_exception('入住状态异常，无法换宿');
         }
         //原房间属性
