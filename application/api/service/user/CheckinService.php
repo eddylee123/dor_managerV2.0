@@ -583,7 +583,7 @@ class CheckinService extends BaseService
             app_exception('暂无数据更新');
         }
 
-        return $checkin->save($data);
+        return $checkin->save($data);   
     }
 
     public function preCheckout(string $orgId, array $param)

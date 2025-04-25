@@ -50,9 +50,11 @@ class RoomService extends BaseService
             $object->where("HOUSE_TYPE", $param['HOUSE_TYPE']);
         }
         if (!empty($param['FLOOR'])) {
-            $propArr = $this->placePropModel
-                ->where("json_extract(FIELD_VALUE, '$.FLOOR') = '{$param['FLOOR']}'")
-                ->column('FIELD_NAME');
+            $propObj = $this->placePropModel;
+            foreach ($param['FLOOR'] as $val) {
+                $propObj->whereOr("json_extract(FIELD_VALUE, '$.FLOOR') = '{$val}'");
+            }
+            $propArr = $propObj->column('FIELD_NAME');
             $object->whereIn("NO", $propArr);
         }
         if (!empty($param['STATUS'])) {
