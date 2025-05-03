@@ -153,11 +153,11 @@ class LedgerService extends BaseService
                 'REMARK' => $it['REMARK'] ?? '',
             ];
         }
+        $mStart = date('Y-m-01 00:00:00');
+        $mEnd = date('Y-m-t 23:59:59');
         $EMP_NO = $param['EMP_NO'];
         if ($electric == 0) {
             //电费
-            $mStart = date('Y-m-01 00:00:00');
-            $mEnd = date('Y-m-t 23:59:59');
             $electric = $this->ledgerCheckinModel
                 ->where("PERSON_ID", $param['EMP_NO'])
                 ->whereIn("BUSI_TYPE", ['ELECTRIC_OUT'])
