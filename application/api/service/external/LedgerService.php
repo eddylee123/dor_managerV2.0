@@ -182,7 +182,7 @@ class LedgerService extends BaseService
     public function ledgerList(array $param)
     {
         //台账
-        $LEDGER = (object) array();
+        $LEDGER = [];
         $ledgerMap = commonConstant::ledgerMap;
 
         $list = $this->actionModel
@@ -226,6 +226,7 @@ class LedgerService extends BaseService
                 }
             }
         }
+        empty($LEDGER) && $LEDGER = (object) [];
 
         return $LEDGER;
     }
