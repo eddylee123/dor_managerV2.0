@@ -214,7 +214,7 @@ class CheckinService extends BaseService
             $v['IDCARD'] = $emp['idCard'] ?? '';
             $v['DEPT_NAME'] = $emp['deptName'] ?? '';
             $v['LEVEL'] = $emp['sequenceName'] ?? '';
-            $v['SEX'] = $emp['SEX'] ?? '';
+            $v['SEX'] = get_gender($emp['idCard']);
 
             $roomInfo = $roomList[$v['ROOM_ID']] ?? [];
             $v['ROOM_NAME'] = $roomInfo['NAME'] ?? '';
@@ -269,7 +269,7 @@ class CheckinService extends BaseService
         $info['IDCARD'] = $emp['idCard'] ?? '';
         $info['DEPT_NAME'] = $emp['deptName'] ?? '';
         $info['LEVEL'] = $emp['sequenceName'] ?? '';
-        $info['SEX'] = $emp['SEX'] ?? '';
+        $info['SEX'] = get_gender($emp['idCard']);
 
         $info['ROOM_NAME'] = $room['NAME'] ?? '';
         $info['BED_NAME'] = $bedName ?? '';

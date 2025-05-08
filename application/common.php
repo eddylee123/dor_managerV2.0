@@ -982,3 +982,21 @@ function array_group_by($arr, $key)
     return $grouped;
 }
 
+
+function get_gender($idCard)
+{
+    if (strlen($idCard) != 18) {
+        return "";
+    }
+
+    // 提取性别位，第17位
+    $genderDigit = intval($idCard[16]);
+
+    // 判断奇偶性：奇数为男性，偶数为女性
+    if ($genderDigit % 2 == 1) {
+        return "男";
+    } else {
+        return "女";
+    }
+
+}
