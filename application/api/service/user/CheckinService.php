@@ -451,6 +451,7 @@ class CheckinService extends BaseService
                     'ASSIGN_KEYS' => $param['ASSIGN_KEYS'],
                     'STATE' => 'CHECKIN',
                     'CHECKIN_REASON' => 'APPLY',
+                    'CHECKIN_DATE' => date('Y-m-d 00:00:00', strtotime($param['CHECKIN_DATE'])),
                 ];
                 //更新
                 $rs0 = $waitObj->save($data);
