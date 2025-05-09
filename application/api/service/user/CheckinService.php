@@ -7,6 +7,7 @@ namespace app\api\service\user;
 use app\api\library\Kww;
 use app\api\model\config\Config;
 use app\api\model\config\SubsidyConfig;
+use app\api\model\emp\EmpBaseInfo;
 use app\api\model\fee\Action;
 use app\api\model\place\Place;
 use app\api\model\place\PlaceProp;
@@ -161,11 +162,12 @@ class CheckinService extends BaseService
             $object->where("PERSON_ID", 'like', '%'.$param['PERSON_ID'].'%');
         }
         if (!empty($param['IDCARD'])) {
-            $visitIds =  $this->visitorModel
-                ->where('ID_CARD', 'like', '%'.$param['IDCARD'].'%')
-                ->column('ID');
-            if (!empty($visitIds)) {
-                $object->whereIn("PERSON_ID", array_values($visitIds));
+            $empNo = (new EmpBaseInfo())->where('id_card', 'like', '%'.$param['IDCARD'].'%')->value('emp_num');
+//            $visitIds =  $this->visitorModel
+//                ->where('ID_CARD', 'like', '%'.$param['IDCARD'].'%')
+//                ->value('ID');
+            if (!empty($empNo)) {
+                $object->where("PERSON_ID", $empNo);
             }
         }
         if (!empty($param['USERNAME'])) {
