@@ -171,11 +171,9 @@ class CheckinService extends BaseService
             }
         }
         if (!empty($param['USERNAME'])) {
-            $visitIds =  $this->visitorModel
-                ->where('USERNAME', 'like', '%'.$param['USERNAME'].'%')
-                ->column('ID');
-            if (!empty($visitIds)) {
-                $object->whereIn("PERSON_ID", array_values($visitIds));
+            $empNo = (new EmpBaseInfo())->where('name', 'like', '%'.$param['USERNAME'].'%')->value('emp_num');
+            if (!empty($empNo)) {
+                $object->where("PERSON_ID", $empNo);
             }
         }
         if (!empty($param['ROOM_NAME'])) {
