@@ -313,4 +313,12 @@ return [
         'ossKeySecret' => Env::get('oss.ossKeySecret', ''),
         'bucket' => Env::get('oss.bucket', ''),
     ],
+    'emp_db' => [
+        'type'    =>   'mysql',
+        'hostname'    =>   Env::get('emp_manager.hostname', ''),
+        'database'    =>   Env::get('emp_manager.database', ''),
+        'username'    =>   Env::get('emp_manager.username', ''),
+        'password'     =>  Env::get('emp_manager.password', ''),
+        'hostport'    =>   '3306 ',
+    ],
 ];
