@@ -797,7 +797,7 @@ class CheckinService extends BaseService
                 'TEL' => $emp['phone'] ?? '',
                 'DEPT_NAME' => $emp['deptName'] ?? '',
                 'ROOM_NAME' => $roomInfo['NAME'] ?? '',
-                'ROOM_TYPE' => $roomType[$roomInfo['LINK_TYPE']] ?? '',
+                'ROOM_TYPE' => !empty($roomInfo['LINK_TYPE']) ? $roomType[$roomInfo['LINK_TYPE']] : '',
                 'CHECKIN_DATE' => $v['CHECKIN_DATE'],
                 'CHECKOUT_DATE' => $v['CHECKOUT_DATE'],
                 'ASSIGN_KEYS' => $v['ASSIGN_KEYS'],
