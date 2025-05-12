@@ -1000,10 +1000,19 @@ class CheckinService extends BaseService
 
     public function modifyCheckin($checkIds, $param)
     {
-        $data = array_map(function ($checkId) use ($param) {
-            return array_merge(['ID'=>$checkId], $param);
-        }, $checkIds);
 
+        $stateArr = $this->checkinModel->whereIn('ID', $checkIds)->column('STATE', 'ID');
+        $filterState = array_filter($stateArr, function ($state) {
+            return in_array($state, ['WAIT_CHANGE']);
+        });
+        $checkinIds = array_keys($filterState);
+        $data = array_map(function ($checkId) use ($param, $checkinIds) {
+            if (in_array($checkId, $checkinIds)) {
+                return array_merge(['ID'=>$checkId], ['STATE'=>'CHECKIN']);
+            } else {
+                return array_merge(['ID'=>$checkId], $param);
+            }
+        }, $checkIds);
         $rs = $this->checkinModel->saveAll($data);
         if ($rs === false) {
             app_exception('操作失败');
