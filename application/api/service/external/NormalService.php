@@ -188,7 +188,7 @@ class NormalService extends BaseService
     {
         $infoR = $this->checkinModel
             ->where('PERSON_ID',$empNo)
-            ->where('STATE', '<>', 'CHECKOUT,CANCEL')
+            ->whereIn('STATE', ['CHECKOUT','CANCEL'])
             ->value('STATE');
         if (!empty($infoR)) {
             if ($infoR == 'WAIT_CHECKIN') {
