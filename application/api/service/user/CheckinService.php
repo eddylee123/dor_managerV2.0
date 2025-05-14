@@ -259,6 +259,7 @@ class CheckinService extends BaseService
 
         if (is_numeric($info['PERSON_ID'])) {
             $emp = $this->getVisitor($info['PERSON_ID']);
+            $info['PERSON_ID'] = '';
         } else {
             $emp = $this->getEmpCache($info['PERSON_ID']);
         }
@@ -509,7 +510,8 @@ class CheckinService extends BaseService
         if (empty($checkin)) {
             app_exception('系统数据异常');
         }
-        unset($param['ID']);
+        Arr::forget($param, ['ID', 'PERSON_ID','ID_CARD']);
+
         //房间钥匙总数
         $allKey = $this->checkinModel
             ->where('ROOM_ID', $param['ROOM_ID'])
