@@ -259,7 +259,6 @@ class CheckinService extends BaseService
 
         if (is_numeric($info['PERSON_ID'])) {
             $emp = $this->getVisitor($info['PERSON_ID']);
-            $info['PERSON_ID'] = '';
         } else {
             $emp = $this->getEmpCache($info['PERSON_ID']);
         }
