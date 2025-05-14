@@ -42,7 +42,7 @@ class Kww
 
     public static function sendMsg($param)
     {
-        $url = "http://10.254.30.50:8086/notice/msg/send";
+        $url = "http://10.254.30.71:8093/notice/msg/send";
         $data = [
             'appId' => '202409170001',
             'templateCode' => '4001',

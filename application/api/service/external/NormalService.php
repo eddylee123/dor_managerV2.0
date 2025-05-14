@@ -4,10 +4,12 @@
 namespace app\api\service\external;
 
 
+use app\api\library\Kww;
 use app\api\model\record\CheckinOther;
 use app\api\model\record\CheckinRecord;
 use app\api\model\record\Visitor;
 use app\api\service\BaseService;
+use app\api\service\user\CheckinService;
 use app\constant\Sys;
 use think\Db;
 use think\Exception;
@@ -55,6 +57,16 @@ class NormalService extends BaseService
         if ($rs === false) {
             app_exception('处理失败');
         }
+        //微信消息通知
+        $emp = (new CheckinService())->getEmpCache($param['empNo']);
+        $sendPar = [
+            'thing1' => '宿舍管理(基地)',   //宿管名称
+            'empNum' => $param['empNo'],   //流程名称
+            'character_string2' => 'A-110',  //房号
+            'thing3' => $emp['name'] ?? '',     //名字
+            'phone_number4' => $emp['phone'] ?? '',    //电话
+        ];
+        $rs1 = Kww::sendMsg($sendPar);
 
         return true;
     }
