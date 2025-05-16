@@ -2,14 +2,20 @@
 namespace app\api\controller\external;
 
 use app\api\controller\BaseController;
+use app\api\library\constant\commonConstant;
 use app\api\service\external\NormalService;
 use app\api\validate\NormalValidate;
 
 class Normal extends BaseController
 {
+    protected $code;
     public function _initialize()
     {
         parent::_initialize();
+
+        $this->code = commonConstant::Org2Code;
+        isset($this->Data['orgId'])
+        && $this->Data['orgId'] = $this->code[$this->Data['orgId']] ?? '06';
     }
 
     /**
