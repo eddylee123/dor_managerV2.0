@@ -4,6 +4,7 @@
 namespace app\api\service\external;
 
 
+use app\api\library\constant\commonConstant;
 use app\api\library\Kww;
 use app\api\model\record\CheckinOther;
 use app\api\model\record\CheckinRecord;
@@ -225,6 +226,9 @@ class NormalService extends BaseService
         if ($info['STATE'] == 'WAIT_CHANGE') {
             app_exception('您已申请换宿，请耐心等待');
         }
+        //基地id转换
+        $orgList = array_flip(commonConstant::Org2Code);
+        $info['ORG_ID'] = $orgList[$info['ORG_ID']] ?? '10';
         return $info;
     }
 
