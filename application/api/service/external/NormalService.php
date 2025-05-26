@@ -209,7 +209,23 @@ class NormalService extends BaseService
                 app_exception('您当前已办理入住');
             }
         }
-        return true;
+        return [];
+    }
+
+    public function changeInfo(string $empNo)
+    {
+        $info = $this->checkinModel
+            ->where('PERSON_ID',$empNo)
+            ->whereIn('STATE', ['CHECKIN','WAIT_CHANGE'])
+            ->field('ID,PERSON_ID,STATE,ORG_ID')
+            ->find();
+        if (empty($info)) {
+            app_exception('您当前未办理入住');
+        }
+        if ($info['STATE'] == 'WAIT_CHANGE') {
+            app_exception('您已申请换宿，请耐心等待');
+        }
+        return $info;
     }
 
     public function updateCheckin(array $param)

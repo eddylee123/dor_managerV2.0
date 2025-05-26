@@ -90,16 +90,21 @@ class Normal extends BaseController
             app_exception('操作不存在');
         }
         $validate = new NormalValidate();
+        $result = $validate->scene('valid_apply')->check($this->Data);
+        if (!$result) {
+            app_exception($validate->getError());
+        }
         switch ($this->Data['action']) {
             case 'checkin_apply':
-                $result = $validate->scene('valid_apply')->check($this->Data);
-                if (!$result) {
-                    app_exception($validate->getError());
-                }
+                //住宿
                 $rs = NormalService::instance()->check($this->Data['empNo']);
                 break;
+            case 'change_apply':
+                //换宿
+                $rs = NormalService::instance()->changeInfo($this->Data['empNo']);
+                break;
             default:
-                $rs = true;
+                $rs = [];
                 break;
         }
 
