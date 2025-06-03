@@ -288,18 +288,159 @@ class Server
     }
 
     /**
+     * 跟新员工入住
+     * DateTime: 2024-04-28 13:33
+     */
+    public function upEmp()
+    {
+        $index = Request::instance()->param('index', 0);
+        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
+        $roomT = array_flip($roomT);
+        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
+        $personT = array_flip($personT);
+
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\D.xlsx';
+        $reader = new Xlsx();
+        if (!$PHPExcel = $reader->load($filePath)) {
+            app_exception('未知的文件格式');
+        }
+        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
+        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
+
+        $time = date('Y-m-d H:i:s');
+        $room = $house = '';
+        $count = 0;
+        for ($currentRow = 4; $currentRow <= $allRow; $currentRow++) {
+            $inRoomC = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
+            $roomType = trim($currentSheet->getCellByColumnAndRow(6, $currentRow)->getValue());
+            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
+            $sexC = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
+            $emp = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
+            $name = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
+            $checkinTime = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
+            $tel = trim($currentSheet->getCellByColumnAndRow(12, $currentRow)->getValue());
+            $key = intval($currentSheet->getCellByColumnAndRow(15, $currentRow)->getValue());
+            $idCard = intval($currentSheet->getCellByColumnAndRow(16, $currentRow)->getValue());
+            $remark = trim($currentSheet->getCellByColumnAndRow(21, $currentRow)->getValue());
+
+            $arr = [1=>'A',2=>'B',3=>'C',4=>'D',5=>'E'];
+            if (strlen($inRoomC) == 4) {
+                $attr = substr($inRoomC, 0 ,1);
+                $house = $arr[$attr] ?? 'C';
+                $room = substr($inRoomC, 1);
+            } else {
+                $house = 'C';
+                $room = $inRoomC;
+            }
+
+            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
+            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
+            if (empty($roomId) || empty($bedId)) {
+                continue;
+            }
+
+//            Db::startTrans();
+            try {
+                //入住
+                if (!empty($checkinTime)) {
+                    if (!empty($emp)) {
+
+                        $checkIs = $this->checkinModel
+                            ->where(['PERSON_ID' => $emp])
+                            ->value('ID');
+                        if (!empty($checkIs)) {
+                            continue;
+                        }
+                        //员工
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $emp,
+                            'PERSON_TYPE' => 'BASE_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => $key,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'REMARK' => $remark ?? '',
+                            'CREATE_TIME' => $time
+                        ];
+                    } elseif (!empty($idCard)) {
+                        //访客
+                        $visitData = [
+                            'USERNAME' => $name,
+                            'ID_CARD' => $idCard,
+                            'TEL' => $tel,
+                            'SEX' => $sexC,
+                            'SOURCE' => $roomType,
+                            'CREATE_TIME' => date('Y-m-d H:i:s'),
+                        ];
+                        //是否存在旧记录
+                        $visitInfo = $this->visitorModel
+                            ->where('ID_CARD', $idCard)
+                            ->find();
+                        if (!empty($visitInfo)) {
+                            $rs1 = $this->visitorModel
+                                ->where('ID_CARD', $idCard)
+                                ->update($visitData);
+                            if (!$rs1) {
+                                throw new Exception('访客信息操作失败');
+                            }
+                            $visitId = $visitInfo['ID'];
+                        } else {
+                            $visitId = $this->visitorModel->insertGetId($visitData);
+                        }
+                        $checkIs = $this->checkinModel
+                            ->where(['PERSON_ID' => $visitId])
+                            ->value('ID');
+                        if (!empty($checkIs)) {
+                            continue;
+                        }
+
+                        $checkinData = [
+                            'ROOM_ID' => $roomId,
+                            'BED_ID' => $bedId,
+                            'PERSON_ID' => $visitId,
+                            'PERSON_TYPE' => 'TEMP_PERSON',
+                            'CHECKIN_DATE' => format_time($checkinTime),
+                            'ASSIGN_KEYS' => $key,
+                            'RETURN_KEYS' => 0,
+                            'STATE' => 'CHECKIN',
+                            'ORG_ID' => '06',
+                            'CREATE_TIME' => $time
+                        ];
+                    }
+//                    var_dump($checkinData);
+                    $checkin = $this->checkinModel->insert($checkinData);
+                    if (!$checkin) {
+                        throw new Exception();
+                    }
+                    $count++;
+                }
+//                Db::commit();
+            } catch (Exception $e) {
+                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
+//                Db::rollback();
+//                exit();
+                continue;
+            }
+        }
+        echo 'num:'.$count;exit();
+    }
+
+    /**
      * 退宿更新
      * DateTime: 2024-09-03 9:47
      */
     public function checkout()
     {
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\11月新进及退宿.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\退宿.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
         }
-        $currentSheet = $PHPExcel->getSheet(1);  //读取文件中的第一个工作表
+        $currentSheet = $PHPExcel->getSheet(0);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
         $time = date('Y-m-d H:i:s');
@@ -485,12 +626,12 @@ class Server
         $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
         $roomT = array_flip($roomT);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\换宿.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\换宿.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
         }
-        $currentSheet = $PHPExcel->getSheet(5);  //读取文件中的第一个工作表
+        $currentSheet = $PHPExcel->getSheet(0);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
         $time = date('Y-m-d H:i:s');
@@ -507,7 +648,7 @@ class Server
             !empty($outDate) && $outDate = format_time($outDate);
             !empty($inDate) && $inDate = format_time($inDate);
 
-            $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+            $arr = [1=>'A',2=>'B',3=>'C',4=>'D',5=>'E'];
             if (strlen($inRoomC) == 4) {
                 $attr = substr($inRoomC, 0 ,1);
                 $house = $arr[$attr] ?? 'C';
@@ -743,10 +884,10 @@ class Server
      */
     public function upElePre()
     {
-        $index = Request::instance()->param('index', 3);
+        $index = Request::instance()->param('index', 4);
 
-        $endTimeStr = '2025-04-28';
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\房间初始化电量.xlsx';
+        $endTimeStr = '2025-05-28';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\1房间初始化电量.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -764,7 +905,7 @@ class Server
 
             if (strlen($roomC) == 4) {
                 $attr = substr($roomC, 0 ,1);
-                $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+                $arr = [1=>'A',2=>'B',3=>'C',4=>'D',5=>'E'];
                 $house = $arr[$attr] ?? 'C';
                 $room = substr($roomC, 1);
             } else {
@@ -790,9 +931,9 @@ class Server
      */
     public function upEmpElePre()
     {
-        $index = Request::instance()->param('index', 3);
+        $index = Request::instance()->param('index', 4);
 
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\个人电费记录.xlsx';
+        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\数据更新2025\1个人电费记录.xlsx';
         $reader = new Xlsx();
         if (!$PHPExcel = $reader->load($filePath)) {
             app_exception('未知的文件格式');
@@ -872,157 +1013,6 @@ class Server
     }
 
 
-    /**
-     * 跟新员工入住
-     * DateTime: 2024-04-28 13:33
-     */
-    public function upEmp()
-    {
-        $index = Request::instance()->param('index', 0);
-        $roomT = $this->configModel->getConf('06', 'ROOM_TYPE');
-        $roomT = array_flip($roomT);
-        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
-        $personT = array_flip($personT);
-
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化2\11月新进及退宿.xlsx';
-        $reader = new Xlsx();
-        if (!$PHPExcel = $reader->load($filePath)) {
-            app_exception('未知的文件格式');
-        }
-        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
-        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
-
-        $time = date('Y-m-d H:i:s');
-        $room = $house = '';
-        $count = 0;
-        for ($currentRow = 4; $currentRow <= $allRow; $currentRow++) {
-            $keyEnd = intval($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
-            $inRoomC = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-            $room = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
-            $roomType = trim($currentSheet->getCellByColumnAndRow(6, $currentRow)->getValue());
-            $bed = trim($currentSheet->getCellByColumnAndRow(7, $currentRow)->getValue());
-            $sexC = trim($currentSheet->getCellByColumnAndRow(8, $currentRow)->getValue());
-            $emp = trim($currentSheet->getCellByColumnAndRow(9, $currentRow)->getValue());
-            $name = trim($currentSheet->getCellByColumnAndRow(10, $currentRow)->getValue());
-            $checkinTime = trim($currentSheet->getCellByColumnAndRow(11, $currentRow)->getValue());
-            $tel = trim($currentSheet->getCellByColumnAndRow(12, $currentRow)->getValue());
-            $key = intval($currentSheet->getCellByColumnAndRow(15, $currentRow)->getValue());
-            $idCard = intval($currentSheet->getCellByColumnAndRow(16, $currentRow)->getValue());
-            $remark = trim($currentSheet->getCellByColumnAndRow(21, $currentRow)->getValue());
-
-            $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
-            if (strlen($inRoomC) == 4) {
-                $attr = substr($inRoomC, 0 ,1);
-                $house = $arr[$attr] ?? 'C';
-                $room = substr($inRoomC, 1);
-            } else {
-                $house = 'C';
-                $room = $inRoomC;
-            }
-            if (strlen($outRoomC) == 4) {
-                $attr1 = substr($outRoomC, 0 ,1);
-                $house0 = $arr[$attr1] ?? 'C';
-                $room0 = substr($outRoomC, 1);
-            } else {
-                $house0 = 'C';
-                $room0 = $outRoomC;
-            }
-
-            $bedId0 = $this->placeModel->where('NO',"$house0-$room0-$bed")->value('ID');
-            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
-            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
-            if (empty($roomId) || empty($bedId) || empty($bedId0)) {
-                continue;
-            }
-
-//            Db::startTrans();
-            try {
-                //入住
-                if (!empty($checkinTime)) {
-                    if (!empty($emp)) {
-
-                        $checkIs = $this->checkinModel
-                            ->where(['PERSON_ID' => $emp])
-                            ->value('ID');
-                        if (!empty($checkIs)) {
-                            continue;
-                        }
-                        //员工
-                        $checkinData = [
-                            'ROOM_ID' => $roomId,
-                            'BED_ID' => $bedId,
-                            'PERSON_ID' => $emp,
-                            'PERSON_TYPE' => 'BASE_PERSON',
-                            'CHECKIN_DATE' => format_time($checkinTime),
-                            'ASSIGN_KEYS' => $key,
-                            'RETURN_KEYS' => 0,
-                            'STATE' => 'CHECKIN',
-                            'ORG_ID' => '06',
-                            'REMARK' => $remark ?? '',
-                            'CREATE_TIME' => $time
-                        ];
-                    } elseif (!empty($idCard)) {
-                        //访客
-                        $visitData = [
-                            'USERNAME' => $name,
-                            'ID_CARD' => $idCard,
-                            'TEL' => $tel,
-                            'SEX' => $sexC,
-                            'SOURCE' => $roomType,
-                            'CREATE_TIME' => date('Y-m-d H:i:s'),
-                        ];
-                        //是否存在旧记录
-                        $visitInfo = $this->visitorModel
-                            ->where('ID_CARD', $idCard)
-                            ->find();
-                        if (!empty($visitInfo)) {
-                            $rs1 = $this->visitorModel
-                                ->where('ID_CARD', $idCard)
-                                ->update($visitData);
-                            if (!$rs1) {
-                                throw new Exception('访客信息操作失败');
-                            }
-                            $visitId = $visitInfo['ID'];
-                        } else {
-                            $visitId = $this->visitorModel->insertGetId($visitData);
-                        }
-                        $checkIs = $this->checkinModel
-                            ->where(['PERSON_ID' => $visitId])
-                            ->value('ID');
-                        if (!empty($checkIs)) {
-                            continue;
-                        }
-
-                        $checkinData = [
-                            'ROOM_ID' => $roomId,
-                            'BED_ID' => $bedId,
-                            'PERSON_ID' => $visitId,
-                            'PERSON_TYPE' => 'TEMP_PERSON',
-                            'CHECKIN_DATE' => format_time($checkinTime),
-                            'ASSIGN_KEYS' => $key,
-                            'RETURN_KEYS' => 0,
-                            'STATE' => 'CHECKIN',
-                            'ORG_ID' => '06',
-                            'CREATE_TIME' => $time
-                        ];
-                    }
-//                    var_dump($checkinData);
-                    $checkin = $this->checkinModel->insert($checkinData);
-                    if (!$checkin) {
-                        throw new Exception();
-                    }
-                    $count++;
-                }
-//                Db::commit();
-            } catch (Exception $e) {
-                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
-//                Db::rollback();
-//                exit();
-                continue;
-            }
-        }
-        echo 'num:'.$count;exit();
-    }
 
     /**
      * 更新床位属性
@@ -1113,102 +1103,6 @@ class Server
         }
 //        echo 'success';
         exit();
-    }
-
-    /**
-     * 更新7月入住人员
-     * DateTime: 2024-07-28 16:04
-     */
-    public function upEmpPre()
-    {
-        $index = Request::instance()->param('index', 0);
-
-        $personT = $this->configModel->getConf('06', 'PERSON_TYPE');
-        $personT = array_flip($personT);
-
-        $filePath = 'C:\Users\kww\Desktop\项目文档\宿舍管理系统\数据初始化\初始化数据新0724.xlsx';
-        $reader = new Xlsx();
-        if (!$PHPExcel = $reader->load($filePath)) {
-            app_exception('未知的文件格式');
-        }
-        $currentSheet = $PHPExcel->getSheet($index);  //读取文件中的第一个工作表
-        $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
-
-        $time = date('Y-m-d H:i:s');
-        $room = $house = '';
-        for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
-            $houseC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
-            $room = trim($currentSheet->getCellByColumnAndRow(2, $currentRow)->getValue());
-            $bed = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
-            $emp = trim($currentSheet->getCellByColumnAndRow(4, $currentRow)->getValue());
-            $checkinTime = trim($currentSheet->getCellByColumnAndRow(5, $currentRow)->getValue());
-            $personType = 'BASE_PERSON';
-            !empty($houseC) && $house = substr($houseC, 0, 1);
-            !empty($checkinTime) && $checkinTime = format_time($checkinTime);
-
-            $roomId = $this->placeModel->where('NO',"$house-$room")->value('ID');
-            $bedId = $this->placeModel->where('NO',"$house-$room-$bed")->value('ID');
-            if (empty($roomId) || empty($bedId)) {
-                continue;
-            }
-            Db::startTrans();
-            try {
-                //房间入住信息
-                $record = $this->checkinModel
-                    ->where('ROOM_ID',$roomId)
-                    ->where('BED_ID',$bedId)
-                    ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
-                    ->where('ORG_ID','06')
-                    ->value('PERSON_ID');
-                if (!empty($record) && $record != $emp) {
-                    //房间入住信息有变动
-                    $record = $this->checkinModel
-                        ->where('ROOM_ID',$roomId)
-                        ->where('BED_ID',$bedId)
-                        ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
-                        ->where('ORG_ID','06')
-                        ->update(['STATE'=>'CHECKOUT','UPDATE_TIME'=>$time]);
-                }
-                //入住
-                if (!empty($emp) && !empty($checkinTime)) {
-                    $checkIs = $this->checkinModel
-                        ->where(['PERSON_ID' => $emp])
-                        ->order('ID','desc')
-                        ->value('ID');
-
-                    if (empty($checkIs)) {
-                        $checkinData = [
-                            'ROOM_ID' => $roomId,
-                            'BED_ID' => $bedId,
-                            'PERSON_ID' => $emp,
-                            'PERSON_TYPE' => $personT[$personType] ?? 'BASE_PERSON',
-                            'CHECKIN_DATE' => $checkinTime,
-                            'ASSIGN_KEYS' => 0,
-                            'RETURN_KEYS' => 0,
-                            'STATE' => 'CHECKIN',
-                            'ORG_ID' => '06',
-                            'CREATE_TIME' => $time
-                        ];
-                        $checkin = $this->checkinModel->insert($checkinData);
-                        if (!$checkin) {
-                            throw new Exception();
-                        }
-                    }
-                }
-                //更新床位状态
-                $this->placeModel
-                    ->where('ID',$bedId)
-                    ->update(['STATUS'=>!empty($emp) ? 'USED' : 'UNUSED']);
-
-                Db::commit();
-            } catch (Exception $e) {
-                echo $currentRow.'行错误:'.$e->getMessage().PHP_EOL;
-                Db::rollback();
-//                exit();
-                continue;
-            }
-        }
-        echo 'success'; exit();
     }
 
     public function updateProp()

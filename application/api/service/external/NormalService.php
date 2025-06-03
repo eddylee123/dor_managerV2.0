@@ -61,10 +61,10 @@ class NormalService extends BaseService
         //微信消息通知
         $emp = (new CheckinService())->getEmpCache($param['empNo']);
         $sendPar = [
-            'thing1' => '宿舍管理(基地)',   //宿管名称
-            'empNum' => $param['empNo'],   //流程名称
-            'character_string2' => 'A-110',  //房号
-            'thing3' => $emp['name'] ?? '',     //名字
+            'thing1' => $emp['name'] ?? '',   //名字
+            'empNum' => $param['empNo'],   //工号
+            'character_string2' => '待分配',  //房号
+            'thing3' => '宿舍管理(基地)',     //宿管名称
             'phone_number4' => $emp['phone'] ?? '',    //电话
         ];
         $rs1 = Kww::sendMsg($sendPar);

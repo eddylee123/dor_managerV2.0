@@ -458,19 +458,6 @@ class CheckinService extends BaseService
                 if (!$rs0) {
                     throw new Exception('入住操作失败');
                 }
-                //发送微信通知
-                //{\"thing1\":\"朱\",\"character_string2\":\"1-101\",\"thing3\":\"李文卓\",\"phone_number4\":\"18673104270\",\"url\":\"https://www.baidu.com\"}
-                $emp = $this->getEmpCache($param['PERSON_ID']);
-
-                if ($emp) {
-                    $sendPar = [
-                        'thing1' => $emp['name'],
-                        'character_string2' => $room['NAME'],
-                        'thing3' => '',
-                        'phone_number4' => $emp['phone']
-                    ];
-                    $rs1 = Kww::sendMsg($sendPar);
-                }
 
             } else {
                 Arr::forget($param, ['USERNAME', 'ID_CARD', 'TEL', 'SEX', 'ADDRESS', 'SOURCE']);
