@@ -17,6 +17,7 @@ use app\api\model\record\Visitor;
 use app\api\service\app_order\OrderService;
 use app\api\service\fee\ElectricService;
 use app\api\service\server\MqService;
+use app\api\service\server\TaskService;
 use app\api\service\user\CheckinService;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use think\Db;
@@ -1140,7 +1141,11 @@ class Server
 
     }
 
-
+    public function task()
+    {
+        TaskService::instance()->clearCheckin();
+        exit("success");
+    }
 
 
 }

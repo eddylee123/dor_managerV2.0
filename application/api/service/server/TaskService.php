@@ -85,11 +85,8 @@ class TaskService extends BaseService
     {
         $dateStr = date('Y-m-d 00:00:00');
         $list = $this->checkinModel
-            ->alias('cr')
-            ->join('dor_checkin_other co', 'co.CHECKIN_ID=cr.id')
-            ->where('cr.STATE', '=', 'WAIT_CHECKIN')
-            ->where('co.FIELD_NAME','=','PRE_CHECKIN_DATE')
-            ->where('co.FIELD_VALUE','<', $dateStr)
+            ->where('STATE', '=', 'WAIT_CHECKIN')
+            ->where('PRE_CHECKIN_DATE','<', $dateStr)
             ->select();
 
         if (!empty($list)) {
