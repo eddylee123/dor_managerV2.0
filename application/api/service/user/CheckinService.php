@@ -393,11 +393,11 @@ class CheckinService extends BaseService
                     ->alias('c')
                     ->join('dor_visitor v', 'v.ID=c.PERSON_ID')
                     ->where('v.ID_CARD', $param['ID_CARD'])
-                    ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
+                    ->whereIn('STATE', Sys::RoomStatusPreIn)
                     ->field('c.ID,c.STATE')
                     ->find();
                 if (!empty($isCheck)) {
-                    if (in_array($isCheck['STATE'],['CHECKIN', 'WAIT_CHECKOUT']))
+                    if (in_array($isCheck['STATE'],Sys::RoomStatusIn))
                         app_exception('员工已登记入住，请勿重复操作');
                     $waitObj = $isCheck;
                 } else {
@@ -433,11 +433,11 @@ class CheckinService extends BaseService
                 //员工
                 $isCheck = $this->checkinModel
                     ->where('PERSON_ID', $param['PERSON_ID'])
-                    ->whereIn('STATE', ['WAIT_CHECKIN', 'CHECKIN', 'WAIT_CHECKOUT'])
+                    ->whereIn('STATE', Sys::RoomStatusPreIn)
                     ->field('ID,STATE')
                     ->find();
                 if (!empty($isCheck)) {
-                    if (in_array($isCheck['STATE'],['CHECKIN', 'WAIT_CHECKOUT']))
+                    if (in_array($isCheck['STATE'], Sys::RoomStatusIn))
                         app_exception('员工已登记入住，请勿重复操作');
                     $waitObj = $isCheck;
                 }
@@ -579,7 +579,7 @@ class CheckinService extends BaseService
     {
         $endTimeStr = $param['CHECKOUT_DATE'] ?? date('Y-m-d 23:59:59');
         $checkin = $this->checkinModel
-            ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+            ->whereIn('STATE', Sys::RoomStatusIn)
             ->find($param['ID']);
         if (empty($checkin)) {
             app_exception('当前未入住');

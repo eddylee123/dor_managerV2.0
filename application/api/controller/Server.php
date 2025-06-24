@@ -19,6 +19,7 @@ use app\api\service\fee\ElectricService;
 use app\api\service\server\MqService;
 use app\api\service\server\TaskService;
 use app\api\service\user\CheckinService;
+use app\constant\Sys;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use think\Db;
 use think\Exception;
@@ -182,7 +183,7 @@ class Server
                             //员工
                             $check = $this->checkinModel
                                 ->where('PERSON_ID',$emp)
-                                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                                ->whereIn('STATE', Sys::RoomStatusIn)
                                 ->value('ID');
                             if(!empty($check)) continue;
 
@@ -207,7 +208,7 @@ class Server
                             if (empty($visitId)) continue;
                             $check = $this->checkinModel
                                 ->where('PERSON_ID',$visitId)
-                                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                                ->whereIn('STATE', Sys::RoomStatusIn)
                                 ->value('ID');
                             if(!empty($check)) continue;
 
@@ -457,7 +458,7 @@ class Server
 
             $check = $this->checkinModel
                 ->where('PERSON_ID',$emp)
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->field('ID,ROOM_ID,BED_ID')
                 ->find();
 
@@ -555,7 +556,7 @@ class Server
 
             $check = $this->checkinModel
                 ->where('PERSON_ID',$visitId)
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->field('ID,ROOM_ID,BED_ID')
                 ->find();
 
@@ -675,7 +676,7 @@ class Server
             }
             $check = $this->checkinModel
                 ->where('PERSON_ID',$emp)
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->where('UPDATE_TIME','<', '2024-10-18')
                 ->field('ID,ROOM_ID,BED_ID')
                 ->order('id','desc')
@@ -785,7 +786,7 @@ class Server
             //入住
             $checkList = $this->checkinModel
                 ->field('ID,ROOM_ID,BED_ID')
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->select();
             $checkList = collection($checkList)->toArray();
             $checkBed = array_group_by($checkList, 'BED_ID');

@@ -18,6 +18,12 @@ class Sys
         'WAIT_CHECKOUT', //待退宿
         'WAIT_CHANGE', //待换宿
     ];
+    const RoomStatusPreIn = [
+        'WAIT_CHECKIN', //待入住
+        'CHECKIN', //在住
+        'WAIT_CHECKOUT', //待退宿
+        'WAIT_CHANGE', //待换宿
+    ];
     const OtherFieldMap = [
         'roomType' => [
             'SHOW_NAME' => '入住房间类型',

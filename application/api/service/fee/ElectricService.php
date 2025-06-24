@@ -180,7 +180,7 @@ class ElectricService extends BaseService
                         //一线按一元一天
                         $userData = array_filter($item, function ($it2) use ($checkId) {
                             return $it2['ID'] == $checkId;
-                        });var_dump($item);exit;
+                        });
                         $userData = reset($userData);
                         $electric = $userData['day'] * 1;
                         $payD = bcmul(100,bcsub($electric, bcmul($userData['subsidy'], $eleConfig['ELECTRIC_PRICE'], 2), 2));
@@ -282,7 +282,7 @@ class ElectricService extends BaseService
             $feeArr = [];
             $roomIds = array_column($calArr, 'ROOM_ID');
             $check = $this->checkinModel
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->whereIn('ROOM_ID', $roomIds)
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             $checkIds = array_column($check, 'ID');
