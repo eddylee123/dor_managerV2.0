@@ -2,13 +2,13 @@
 
 namespace app\api\service\external;
 
-use app\api\library\constant\commonConstant;
 use app\api\model\fee\Action;
 use app\api\model\fee\FeeLedger;
 use app\api\model\fee\FeePeriod;
 use app\api\model\place\PlaceRepair;
 use app\api\model\view\LedgerCheckin;
 use app\api\service\BaseService;
+use app\constant\Sys;
 use think\Db;
 use think\Exception;
 
@@ -183,7 +183,7 @@ class LedgerService extends BaseService
     {
         //台账
         $LEDGER = [];
-        $ledgerMap = commonConstant::ledgerMap;
+        $ledgerMap = Sys::ledgerMap;
 
         $list = $this->actionModel
             ->alias('a')

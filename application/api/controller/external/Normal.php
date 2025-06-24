@@ -2,9 +2,9 @@
 namespace app\api\controller\external;
 
 use app\api\controller\BaseController;
-use app\api\library\constant\commonConstant;
 use app\api\service\external\NormalService;
 use app\api\validate\NormalValidate;
+use app\constant\Sys;
 
 class Normal extends BaseController
 {
@@ -13,7 +13,7 @@ class Normal extends BaseController
     {
         parent::_initialize();
 
-        $this->code = commonConstant::Org2Code;
+        $this->code = Sys::Org2Code;
         isset($this->Data['orgId'])
         && $this->Data['orgId'] = $this->code[$this->Data['orgId']] ?? '06';
     }
