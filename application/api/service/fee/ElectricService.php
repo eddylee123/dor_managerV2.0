@@ -87,7 +87,7 @@ class ElectricService extends BaseService
             //宿舍当前入住记录
             $checkRoom = $this->checkinModel
                 ->where('ROOM_ID', $check['ROOM_ID'])
-                ->whereIn('STATE', ['CHECKIN', 'WAIT_CHECKOUT'])
+                ->whereIn('STATE', Sys::RoomStatusIn)
                 ->column('ID,ROOM_ID,CHECKIN_DATE,PERSON_ID,PERSON_TYPE', 'ID');
             $checkGroup = array_group_by($checkRoom, 'ROOM_ID');
             //员工周期记录

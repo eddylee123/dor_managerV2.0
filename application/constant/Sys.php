@@ -13,7 +13,7 @@ class Sys
     //房间费用计算组
     const RoomFeeCal = ['1','2','3','5','6','12','15'];
     ///房间入住状态分组
-    const RoomStatus = [
+    const RoomStatusIn = [
         'CHECKIN', //在住
         'WAIT_CHECKOUT', //待退宿
         'WAIT_CHANGE', //待换宿
