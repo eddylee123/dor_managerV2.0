@@ -293,7 +293,7 @@ class FeeService extends BaseService
         $currentSheet = $PHPExcel->getSheet(0);  //读取文件中的第一个工作表
         $allRow = $currentSheet->getHighestRow(); //取得一共有多少行
 
-        $errArr = $calArr = [];
+        $errArr = [];
         for ($currentRow = 2; $currentRow <= $allRow; $currentRow++) {
             $roomC = trim($currentSheet->getCellByColumnAndRow(1, $currentRow)->getValue());
             $number = trim($currentSheet->getCellByColumnAndRow(3, $currentRow)->getValue());
@@ -302,7 +302,7 @@ class FeeService extends BaseService
 
             if (strlen($roomC) == 4) {
                 $attr = substr($roomC, 0 ,1);
-                $arr = [1=>'A',2=>'B',4=>'D',5=>'E'];
+                $arr = [1=>'A',2=>'B',3=>'C',4=>'D',5=>'E'];
                 $house = $arr[$attr] ?? 'C';
                 $room = substr($roomC, 1);
             } else {
@@ -310,6 +310,7 @@ class FeeService extends BaseService
                 $room = $roomC;
             }
             $roomStr = "$house-$room";
+
             //todo:导入11月电费暂定
             $end = date('Y-m-28 23:59:59');
             $roomId = $this->placeModel
