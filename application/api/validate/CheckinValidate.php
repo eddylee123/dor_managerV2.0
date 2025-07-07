@@ -89,8 +89,8 @@ class CheckinValidate extends Validate
      * 验证场景
      */
     protected $scene = [
-        'add' => ['ROOM_ID','BED_ID','PERSON_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS'],
-        'add_temp' => ['ROOM_ID','BED_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','USERNAME','ID_CARD','TEL','SEX'],
+        'add' => ['ROOM_ID','BED_ID','PERSON_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','REMARK'],
+        'add_temp' => ['ROOM_ID','BED_ID','PERSON_TYPE','CHECKIN_DATE','ASSIGN_KEYS','USERNAME','ID_CARD','TEL','SEX','REMARK'],
         'edit' => ['ID','ROOM_ID','BED_ID','CHECKIN_DATE','ASSIGN_KEYS'],
         'apply' => ['ROOM_ID','BED_ID','ASSIGN_KEYS','CHECKIN_REASON','APPLY_ID'],
         'cancel' => ['CHECK_IDS','STATE']
