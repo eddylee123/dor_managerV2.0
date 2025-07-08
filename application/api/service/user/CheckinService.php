@@ -664,7 +664,8 @@ class CheckinService extends BaseService
             ->where('BED_ID', $bedId)
             ->whereIn('STATE', ['WAIT_CHECKIN','CHECKIN','WAIT_CHECKOUT'])
             ->count('ID');
-        if ($bedLink == 'MULTI' && $checkCnt < 1) {
+        if ($bedLink == 'MULTI' && $checkCnt >= 1) {
+            //多人床位还有人员入住
             return true;
         }
 
