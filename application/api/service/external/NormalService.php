@@ -118,7 +118,7 @@ class NormalService extends BaseService
                         'PERSON_TYPE' => 'TEMP_PERSON',
                         'STATE' => 'WAIT_CHECKIN',
                         'ORG_ID' => $param['orgId'],
-                        'REMARK' => $param['remark'],
+                        'REMARK' => $param['remark'] ?? '',
                     ];
                     $checkId = $this->checkinModel->insertGetId($checkinData);
                     if (!$checkId) {
