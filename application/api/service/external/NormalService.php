@@ -49,7 +49,7 @@ class NormalService extends BaseService
             'PERSON_TYPE' => 'BASE_PERSON',
             'STATE' => $param['state'] ?? 'WAIT_CHECKIN',
             'ORG_ID' => $param['orgId'],
-            'REMARK' => $param['remark'],
+            'REMARK' => $param['remark'] ?? '',
         ];
 
         $rs = $this->checkinModel->allowField(true)->save($data);
@@ -137,7 +137,7 @@ class NormalService extends BaseService
                         'PERSON_TYPE' => 'BASE_PERSON',
                         'STATE' => 'WAIT_CHECKIN',
                         'ORG_ID' => $param['orgId'],
-                        'REMARK' => $param['remark'],
+                        'REMARK' => $param['remark'] ?? '',
                     ];
                     $checkId = $this->checkinModel->insertGetId($checkinData);
                     if (!$checkId) {
@@ -243,7 +243,7 @@ class NormalService extends BaseService
         is_numeric($param['beginTime']) && $param['beginTime'] = datetime($param['beginTime'] / 1000);
         $data = [
             'STATE' => $param['state'],
-            'REMARK' => $param['remark'],
+            'REMARK' => $param['remark'] ?? '',
             'PRE_CHECKIN_DATE' => $param['beginTime'],
         ];
         $rs = $info->save($data);
