@@ -1142,12 +1142,6 @@ class Server
 
     }
 
-    public function task1()
-    {
-        TaskService::instance()->autoCal('06');
-        exit("success");
-    }
-
 
 
 }

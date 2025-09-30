@@ -17,13 +17,17 @@ class Events
     {
         //清除过期预约
         $task = new TaskService();
-        $crontab = new Crontab('0 1 0 * *', function () use ($task) {
+        $crontab1 = new Crontab('0 1 * * *', function () use ($task) {
             $task->clearCheckin();
         });
-        //电费自动计算
-        $rs = $task->autoCal('06');
-        logger($rs);
-        $crontab->destroy();
+        $crontab2 = new Crontab('0 0 1 * *', function () use ($task) {
+            $task->autoCal('06');
+        });
+        //电费计算
+//        $rs = $task->autoCal('06');
+//        logger($rs);
+        $crontab1->destroy();
+        $crontab2->destroy();
     }
 
     /**

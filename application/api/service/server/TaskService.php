@@ -41,7 +41,7 @@ class TaskService extends BaseService
      */
     public function autoCal(string $orgId)
     {
-        set_time_limit(0);
+
         $list = $this->ledgerRoomModel
             ->where('DAYS', '>', 0)
             ->where('RECORD_DATA', '>', 0)
