@@ -20,6 +20,9 @@ class Events
         $crontab = new Crontab('0 1 0 * *', function () use ($task) {
             $task->clearCheckin();
         });
+        //电费自动计算
+        $rs = $task->autoCal('06');
+        logger($rs);
         $crontab->destroy();
     }
 
