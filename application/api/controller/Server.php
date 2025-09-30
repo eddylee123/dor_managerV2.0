@@ -1142,21 +1142,12 @@ class Server
 
     }
 
-    public function task()
+    public function task1()
     {
-        TaskService::instance()->clearCheckin();
+        TaskService::instance()->autoCal('06');
         exit("success");
     }
 
-    public function test2()
-    {
-
-        $str = "";
-       
-        echo '<img src="'.$str.'">';
-//        echo $str;
-        exit;
-    }
 
 
 }
